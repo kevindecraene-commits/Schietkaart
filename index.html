@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <title>Windbuksschieten – Koninklijke Schuttersvereniging Sint-Monulphus & Gondulphus</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
@@ -125,6 +126,11 @@ body.sb .sb-table td:first-child{width:auto}
 body.sb .sb-table .av-sb{width:var(--sb-av,40px);height:var(--sb-av,40px);font-size:calc(var(--sb-av,40px)*.38)}
 body.sb .sb-naamcel{gap:10px}
 .sb-schiet{text-align:center;padding:clamp(10px,3vh,40px) 10px}
+.sb-volgende{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:240;background:var(--surface);border:5px solid var(--accent);border-radius:28px;padding:clamp(24px,4vh,48px) clamp(28px,4vw,70px);text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.35);min-width:min(60vw,820px)}
+.sb-volgende .vl{font-size:clamp(1.1rem,3vh,2rem);color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.sb-volgende .vn{font-size:clamp(3rem,10vh,7rem);font-weight:900;color:var(--text);line-height:1.05;margin-top:12px}
+.sb-volgende .vfoto{display:flex;justify-content:center;margin-bottom:14px}
+.sb-volgende .vfoto .avatar{width:clamp(110px,26vh,240px);height:clamp(110px,26vh,240px);font-size:clamp(2rem,6vh,4rem)}
 .sb-schiet .sb-label{font-size:clamp(1rem,2.6vh,1.6rem);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .sb-schiet-naamrij{display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,40px);margin-bottom:clamp(8px,2.5vh,28px)}
 .av-schiet{width:clamp(90px,22vh,200px);height:clamp(90px,22vh,200px);font-size:clamp(2rem,6vh,4rem)}
@@ -435,6 +441,18 @@ body.sb td.tot{color:var(--accent)}
     </div>
 
     <div class="card" data-sub="backup">
+      <h2>Automatische back-up naar Google Drive</h2>
+      <div class="meta">Eenmalig instellen: zie de uitleg die je hebt gekregen. Vul hier de Client-ID in.</div>
+      <input type="text" id="gClientId" class="zoek" placeholder="Client-ID (eindigt op .apps.googleusercontent.com)" style="margin-top:8px">
+      <div class="row" style="margin-top:8px">
+        <button id="gVerbind">Verbind met Google</button>
+        <button class="ghost" id="gNu" disabled>💾 Nu back-up maken</button>
+      </div>
+      <div class="meta" id="gStatus" style="margin-top:6px">Nog niet verbonden.</div>
+      <div class="meta" style="margin-top:6px">Zolang deze pagina openstaat, wordt er elke 6 uur een back-up naar je Drive gemaakt.</div>
+    </div>
+
+    <div class="card" data-sub="backup">
       <h2>Back-up</h2>
       <div class="hint" style="margin-top:0">Sla alle gegevens op in één bestand en laad dat op een andere pc. Maak na elke wedstrijd een back-up.</div>
       <div class="row" style="margin-top:12px">
@@ -644,6 +662,7 @@ body.sb td.tot{color:var(--accent)}
   <div class="sb-sub" id="sbSub"></div>
   <div class="sb-beurt" id="sbBeurt"></div>
   <div class="sb-schiet" id="sbSchiet" hidden></div>
+  <div id="sbVolgende" class="sb-volgende" hidden></div>
   <div class="sb-podium" id="sbPodium"></div>
   <div class="tablewrap" id="sbKlassement"></div>
   <button class="ghost sb-theme" id="sbThemeBtn">🎨 Thema</button>
@@ -3363,6 +3382,93 @@ document.getElementById('syncPcNu') && document.getElementById('syncPcNu').addEv
 setInterval(syncRonde, 6000);
 setTimeout(syncRonde, 1500);
 
+/* ---------- back-up naar Google Drive ---------- */
+const G_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+let gToken = null, gVerloopt = 0, gTokenClient = null;
+function gStatus(t){ const el = document.getElementById('gStatus'); if (el) el.textContent = t; }
+function gGeldig(){ return gToken && Date.now() < gVerloopt; }
+function gAanmaken(clientId){
+  gTokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: G_SCOPE,
+    callback: resp => {
+      if (resp.error) { gStatus('Verbinden mislukt: ' + resp.error); return; }
+      gToken = resp.access_token;
+      gVerloopt = Date.now() + (Number(resp.expires_in) || 3600) * 1000 - 60000;
+      document.getElementById('gNu').disabled = false;
+      gStatus('Verbonden met Google.');
+      gBackupNu();
+    }
+  });
+}
+function gVerbindKnop(){
+  const id = document.getElementById('gClientId').value.trim();
+  if (!id.endsWith('.apps.googleusercontent.com')) { alert('Vul de Client-ID in (eindigt op .apps.googleusercontent.com).'); return; }
+  try { localStorage.setItem('winbuck-gclient', id); } catch (e) {}
+  if (!window.google || !google.accounts) { alert('De Google-bibliotheek is niet geladen. Controleer je internetverbinding.'); return; }
+  gAanmaken(id);
+  gTokenClient.requestAccessToken({ prompt: localStorage.getItem('winbuck-gtoestemming') ? '' : 'consent' });
+  try { localStorage.setItem('winbuck-gtoestemming', '1'); } catch (e) {}
+}
+function gVernieuw(){
+  // stil een nieuw token vragen (werkt zonder pop-up als je al toestemming gaf)
+  if (!gTokenClient) return false;
+  gTokenClient.requestAccessToken({ prompt: '' });
+  return true;
+}
+async function gMap(){
+  const bestaand = localStorage.getItem('winbuck-gmap');
+  if (bestaand) return bestaand;
+  const r = await fetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Schietkaart back-up', mimeType: 'application/vnd.google-apps.folder' })
+  });
+  if (!r.ok) throw new Error('map maken mislukt (HTTP ' + r.status + ')');
+  const d = await r.json();
+  try { localStorage.setItem('winbuck-gmap', d.id); } catch (e) {}
+  return d.id;
+}
+async function gBackupNu(){
+  if (!gGeldig()) {
+    if (!gVernieuw()) { gStatus('Verbind eerst met Google.'); return; }
+    return; // de callback start daarna de back-up
+  }
+  try {
+    gStatus('Back-up maken…');
+    const data = JSON.stringify({ app: 'windbuksschieten', formaat: 1, gemaakt: new Date().toISOString(), pts, schut, players, wedstrijden, nextPlayerId, nextWedId, activeWed, locaties: getLocaties() });
+    const map = await gMap();
+    const naam = 'windbuksschieten-backup-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+    const grens = 'bk' + Date.now();
+    const meta = JSON.stringify({ name: naam, parents: [map], mimeType: 'application/json' });
+    const body = '--' + grens + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
+      '\r\n--' + grens + '\r\nContent-Type: application/json\r\n\r\n' + data + '\r\n--' + grens + '--';
+    const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'multipart/related; boundary=' + grens }, body
+    });
+    if (!r.ok) throw new Error('uploaden mislukt (HTTP ' + r.status + ')');
+    try { localStorage.setItem('winbuck-glaatst', String(Date.now())); } catch (e) {}
+    gStatus('Back-up in Drive ✓ (' + new Date().toLocaleTimeString('nl-BE') + ')');
+  } catch (e) { gStatus('Back-up mislukt: ' + e.message); }
+}
+// Automatisch: elke 6 uur, zolang de pagina open is
+function gAutoBackup(){
+  if (!localStorage.getItem('winbuck-gclient')) return;
+  const laatst = Number(localStorage.getItem('winbuck-glaatst') || 0);
+  if (Date.now() - laatst < 6 * 3600 * 1000) return;
+  if (!gGeldig()) { gVernieuw(); return; }
+  gBackupNu();
+}
+function gInit(){
+  const id = localStorage.getItem('winbuck-gclient');
+  if (id) { const el = document.getElementById('gClientId'); if (el) el.value = id; }
+  const laatst = Number(localStorage.getItem('winbuck-glaatst') || 0);
+  if (laatst) gStatus('Laatste back-up: ' + new Date(laatst).toLocaleString('nl-BE'));
+}
+document.getElementById('gVerbind') && document.getElementById('gVerbind').addEventListener('click', gVerbindKnop);
+document.getElementById('gNu') && document.getElementById('gNu').addEventListener('click', gBackupNu);
+gInit();
+setInterval(gAutoBackup, 10 * 60 * 1000);
+
 /* ---------- navigatie ---------- */
 const VIEWS = ['punten', 'overzicht', 'kaart', 'statistieken', 'instellingen', 'scorebord'];
 const isSbWindow = location.hash === '#scorebord';
@@ -3534,6 +3640,22 @@ function renderScorebord(){
   let actief = players.find(x => x.id === openPlayer) || null;
   if (!actief) actief = players.find(x => { const e = getE(w, x.id); return !e.validated.includes(e.round); }) || null;
   document.getElementById('sbBeurt').hidden = true;
+
+  // volgende schutter: blijft in het midden staan tot de eerste schot van die schutter is ingevoerd
+  {
+    const nrV = w.round || 1;
+    const spV = schietPid ? players.find(x => x.id === schietPid) : null;
+    let kand = spV;
+    if (!kand) kand = players.find(p => !getE(w, p.id).validated.includes(nrV)) || null;
+    const volgende = (kand && !w.gevalideerd && !getE(w, kand.id).validated.includes(nrV) && !getE(w, kand.id).shots.some(s => s.round === nrV)) ? kand : null;
+    const vEl = document.getElementById('sbVolgende');
+    if (vEl) {
+      if (volgende) {
+        vEl.innerHTML = `<div class="vl">Volgende schutter</div><div class="vfoto">${avatarHTML(volgende, 'nb')}</div><div class="vn">${esc(volgende.name)}</div>`;
+        vEl.hidden = false;
+      } else vEl.hidden = true;
+    }
+  }
 
   // schietscherm: de schutter die nu schiet, met wat hij moet schieten en de telling
   const sp = schietPid ? players.find(x => x.id === schietPid) : null;
