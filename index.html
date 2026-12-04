@@ -6,6 +6,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <title>Windbuksschieten – Koninklijke Schuttersvereniging Sint-Monulphus & Gondulphus</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
@@ -177,6 +178,22 @@ body.sb .sb-naamcel{gap:10px}
 .actie{box-shadow:0 0 0 3px var(--accent),0 0 14px var(--accent)!important;position:relative}
 .player.open{box-shadow:0 0 0 2px var(--accent)}
 .blok-stat{break-inside:avoid}
+.grafiek-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:10px}
+.grafiek-blok{background:#fff;border:1px solid #e3ded0;border-radius:12px;padding:10px;height:clamp(240px,40vh,460px);display:flex;flex-direction:column;min-width:0}
+.grafiek-blok canvas{flex:1 1 auto;min-height:0;width:100%!important;height:100%!important}
+.grafiek-breed{grid-column:1 / -1}
+.wed-form{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.veld{display:flex;flex-direction:column;gap:6px;font-weight:600;min-width:200px}
+.veld input,.veld select{font-size:1.05rem;padding:10px 12px;min-height:44px}
+.typekeuze{display:flex;gap:8px}
+.typebtn{padding:12px 18px;min-height:48px;font-size:1.05rem;border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:12px;font-weight:700;cursor:pointer}
+.typebtn.actief{background:var(--accent);color:#fff}
+.wed-toevoegen{padding:14px 26px;font-size:1.15rem;min-height:52px;font-weight:700}
+.wed-tabel{width:100%;border-collapse:collapse;margin-top:8px}
+.wed-tabel th,.wed-tabel td{border-bottom:1px solid #e3ded0;padding:8px 10px;text-align:left}
+.wed-tabel th{background:#eef3ee}
+.grafiek-titel{font-weight:700;margin-bottom:6px;color:#1e4d2b}
+
 .sbar{height:14px;background:var(--accent);border-radius:4px;min-width:2px}
 .sbarrij{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:.9rem}
 .sbarrij span.n{width:140px;text-align:left}
@@ -330,6 +347,7 @@ body.sb td.tot{color:var(--accent)}
   <div class="inner">
     <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1></div>
     <nav>
+      <a href="#wedstrijden" data-view="wedstrijden">Wedstrijden</a>
       <a href="#punten" data-view="punten">Puntentelling</a>
       <a href="#overzicht" data-view="overzicht">Overzicht</a>
       <a href="#kaart" data-view="kaart">Schietkaart</a>
@@ -348,7 +366,7 @@ body.sb td.tot{color:var(--accent)}
     <div class="wedbar">
       <div class="row">
         <select id="wedSelect" style="flex:1;min-width:180px"></select>
-        <button class="ghost" id="deelBtn">👥 Deelnemers</button>
+        <button class="ghost" id="bomenKnop">🌳 Bomen</button>
         <button class="ghost" id="rondeInstBtn">✏ Ronde instellen</button>
         <button id="nieuweRondeBtn">+ Nieuwe ronde</button>
         <button class="ghost" id="openSbBtn">🖥 Scorebord op 2e scherm</button>
@@ -366,7 +384,6 @@ body.sb td.tot{color:var(--accent)}
         <div class="row">
           <button class="ghost" id="resetWedBtn">Scores wissen</button>
           <button class="ghost" id="heropenWedBtn">Heropen wedstrijd</button>
-          <button id="validateWedBtn">✓ Wedstrijd valideren</button>
         </div>
       </div>
     </div>
@@ -390,15 +407,7 @@ body.sb td.tot{color:var(--accent)}
       <button id="xlsxBtn">⬇ Totaal overzicht (.xlsx)</button>
     </div>
 
-    <div class="card">
-      <h2>Klassement over alle wedstrijden</h2>
-      <div class="tablewrap" id="totaalKlassement"></div>
-    </div>
 
-    <div class="card">
-      <h2>Punten per wedstrijd</h2>
-      <div class="tablewrap" id="perWedstrijd"></div>
-    </div>
 
     <div class="card">
       <h2>Wedstrijden</h2>
@@ -410,6 +419,45 @@ body.sb td.tot{color:var(--accent)}
       <div class="row" style="justify-content:space-between">
         <div class="hint" style="margin:0" id="dipStatus"></div>
         <button id="dipOpenBtn">Diploma's bekijken en delen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- WEDSTRIJDEN -->
+  <section id="view-wedstrijden" class="view">
+  <div class="card">
+      <h2>Wedstrijden</h2>
+      <h3 style="margin:18px 0 8px">Nieuwe wedstrijd</h3>
+      <div class="wed-form">
+        <label class="veld">Naam van de wedstrijd
+          <input type="text" id="wedNaamIn" placeholder="bv. Oefenwedstrijd november" autocomplete="off">
+        </label>
+        <label class="veld">Datum
+          <input type="date" id="wedDatumIn">
+        </label>
+        <div class="veld">Plaats
+          <div class="typekeuze">
+            <button type="button" class="typebtn actief" id="typeKast" onclick="kiesWedType('Kast')">🏠 Kast</button>
+            <button type="button" class="typebtn" id="typeBuiten" onclick="kiesWedType('Buiten')">🌳 Buiten</button>
+          </div>
+          <input type="hidden" id="wedTypeIn" value="Kast">
+        </div>
+        <label class="veld" id="bomenVeld" hidden>Aantal bomen (tot 10)
+          <select id="wedBomenAantal">
+            <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+            <option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="addWedBtn" class="wed-toevoegen">+ Toevoegen</button>
+      </div>
+      <div id="wedBeheer"></div>
+
+      <div class="hint">Een wedstrijd verwijderen wist ook de scores ervan.</div>
+      <div class="row" style="margin-top:14px">
+        <button class="ghost" id="expWedBtn">⬇ Deze wedstrijd (.xlsx)</button>
+        <button class="ghost" id="expTotaalBtn2">⬇ Totaal overzicht (.xlsx)</button>
       </div>
     </div>
   </section>
@@ -427,6 +475,7 @@ body.sb td.tot{color:var(--accent)}
       <div class="row" style="margin-top:12px">
         <button id="wwBtn">Wachtwoord instellen</button>
         <button class="ghost" id="wwDelBtn">Wachtwoord verwijderen</button>
+        <button class="ghost" id="wwHerstelBtn">Nieuwe herstelcode maken</button>
       </div>
       <div class="hint">Met een wachtwoord vraagt de app er om bij het heropenen van een gevalideerde wedstrijd of het ongedaan maken van een validatie. Zonder wachtwoord kan dat zonder vraag.</div>
     </div>
@@ -447,6 +496,7 @@ body.sb td.tot{color:var(--accent)}
       <div class="row" style="margin-top:8px">
         <button id="gVerbind">Verbind met Google</button>
         <button class="ghost" id="gNu" disabled>💾 Nu back-up maken</button>
+        <button class="ghost" id="gHerstel" disabled>⬇ Laatste back-up uit Drive herstellen</button>
       </div>
       <div class="meta" id="gStatus" style="margin-top:6px">Nog niet verbonden.</div>
       <div class="meta" style="margin-top:6px">Zolang deze pagina openstaat, wordt er elke 6 uur een back-up naar je Drive gemaakt.</div>
@@ -460,27 +510,6 @@ body.sb td.tot{color:var(--accent)}
         <label class="lbl-btn">📂 Gegevens laden (.json)<input type="file" accept=".json,application/json" hidden id="backupImpIn"></label>
       </div>
       <div class="hint" id="backupInfo"></div>
-    </div>
-
-    <div class="card" data-sub="wedstrijden">
-      <h2>Wedstrijden</h2>
-      <div id="wedBeheer"></div>
-      <div class="row" style="margin-top:12px">
-        <input type="text" id="locNieuw" placeholder="Nieuwe locatie (bv. Boom 2 Rechts)">
-        <button class="ghost" id="locToevoegen">+ Locatie</button>
-      </div>
-      <div id="locLijst" class="meta" style="margin-top:6px"></div>
-      <div class="row" style="margin-top:14px">
-        <input type="text" id="wedNaamIn" placeholder="Naam (optioneel)" autocomplete="off">
-        <input type="date" id="wedDatumIn">
-        <select id="wedLocIn" title="Locatie"></select>
-        <button id="addWedBtn">+ Toevoegen</button>
-      </div>
-      <div class="hint">Een wedstrijd verwijderen wist ook de scores ervan.</div>
-      <div class="row" style="margin-top:14px">
-        <button class="ghost" id="expWedBtn">⬇ Deze wedstrijd (.xlsx)</button>
-        <button class="ghost" id="expTotaalBtn2">⬇ Totaal overzicht (.xlsx)</button>
-      </div>
     </div>
 
     <div class="card" data-sub="schutterij">
@@ -556,20 +585,12 @@ body.sb td.tot{color:var(--accent)}
 <!-- STATISTIEKEN -->
 <section id="view-statistieken" class="view">
   <div class="card">
-    <h2>Statistieken</h2>
-    <div class="row">
-      <label class="meta">Periode:
-        <select id="statFilter" style="margin-left:6px"></select>
-      </label>
-    </div>
-    <div class="meta" style="margin-top:6px">Elk blok heeft zijn eigen knop om het als PDF af te drukken (kies bij het afdrukken "Opslaan als PDF").</div>
-  </div>
-
-  <div class="card">
     <h2>PDF maken</h2>
     <div class="row" style="margin-bottom:8px">
+      <label class="meta" style="flex:1">Periode:
+        <select id="statFilter" style="margin-left:6px;min-width:220px"></select>
+      </label>
       <select id="pdfSpeler" style="flex:1;min-width:180px"></select>
-      <select id="pdfWed" style="flex:1;min-width:180px"></select>
     </div>
     <div class="row" id="pdfOnderdelen" style="margin-bottom:10px"></div>
     <div class="row">
@@ -578,16 +599,27 @@ body.sb td.tot{color:var(--accent)}
       <button class="ghost" id="pdfWa">💬 PDF via WhatsApp</button>
     </div>
     <div class="meta">Met "PDF opslaan" krijg je een bestand op je apparaat. Met "PDF mailen" opent het mailprogramma met de PDF erbij (op iPad en Android). Op een pc wordt het bestand gedownload; voeg het dan zelf toe aan je mail.</div>
-  </div>
 
-  <div class="card">
-    <h2>Rapport per speler</h2>
+    <div hidden>
+    <h3 style="margin:16px 0 6px">Rapport per speler</h3>
     <div class="row">
       <select id="rapSpeler" style="flex:1;min-width:200px"></select>
       <button id="rapPdf">📄 PDF</button>
       <button class="ghost" id="rapMail">✉ Mail</button>
     </div>
-    <div class="meta">Met PDF druk je het rapport af als PDF. Bij de mail voeg je die PDF zelf toe als bijlage.</div>
+    <div class="meta">Met PDF druk je het rapport af als PDF. Bij de mail voeg je die PDF zelf toe als bijlage. De periode is dezelfde als hierboven.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Klassement over alle wedstrijden</h2>
+    <div class="meta">Het gemiddelde is per gespeelde wedstrijd, zodat schutters met verschillend aantal wedstrijden eerlijk vergeleken worden.</div>
+    <div class="tablewrap" id="totaalKlassement"></div>
+  </div>
+
+  <div class="card">
+    <h2>Punten per wedstrijd</h2>
+    <div class="tablewrap" id="perWedstrijd"></div>
   </div>
 
   <div class="card blok-stat" id="blokKlassement">
@@ -633,10 +665,23 @@ body.sb td.tot{color:var(--accent)}
     <div class="row" style="justify-content:space-between"><h2>Grote en kleine buks</h2><button class="ghost" onclick="printBlok('blokBuks')">📄 PDF</button></div>
     <div class="tablewrap" id="statBuks"></div>
   </div>
+
+  <div class="card">
+    <h2>Grafieken</h2>
+    <div class="meta">Gebruik de keuzelijst bovenaan om een wedstrijd of alle wedstrijden te kiezen. De grafieken volgen die keuze.</div>
+    <div class="grafiek-raster">
+      <div class="grafiek-blok"><div class="grafiek-titel">Gemiddeld per wedstrijd</div><canvas id="gKlass"></canvas></div>
+      <div class="grafiek-blok"><div class="grafiek-titel">Verloop per ronde</div><canvas id="gVerloop"></canvas></div>
+      <div class="grafiek-blok"><div class="grafiek-titel">Raak en gemist</div><canvas id="gDonut"></canvas></div>
+      <div class="grafiek-blok"><div class="grafiek-titel">Trefpercentage per schot</div><canvas id="gTref"></canvas></div>
+      <div class="grafiek-blok grafiek-breed"><div class="grafiek-titel">Groot en klein raak per schutter</div><canvas id="gBuks"></canvas></div>
+    </div>
+  </div>
 </section>
 
 <!-- SCHIETKAART -->
 <section id="view-kaart" class="view">
+  <div hidden>
   <div class="card">
     <h2>Schietkaart</h2>
     <div class="row">
@@ -645,14 +690,55 @@ body.sb td.tot{color:var(--accent)}
       <button id="kDeel">📤 Kaart delen</button>
       <button class="ghost" id="kKorps">📄 Korpskaart</button>
     </div>
+  </div>
     <div class="hint" id="kInfo"></div>
   </div>
-  <div class="card" id="kKaart"></div>
-  <div class="card">
-    <h2>Korpskaart</h2>
-    <div class="meta" style="margin-bottom:8px">Van de huidige ronde van de wedstrijd. Hij past zich aan bij elke wijziging.</div>
+  <div class="card" id="kaartPdfCard">
+    <h2>Kaart als PDF</h2>
+    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <label class="meta" style="flex:1;min-width:260px">Wedstrijd
+        <select id="kpWed" style="width:100%"></select>
+      </label>
+      <div class="meta" style="min-width:200px">Soort kaart
+        <div id="kpSoortTekst" style="font-weight:700;font-size:1.05rem;color:var(--accent);padding:8px 0"></div>
+      </div>
+      <label class="meta" id="kpRondeWrap">Ronde
+        <select id="kpRonde" style="min-width:120px"></select>
+      </label>
+    </div>
+    <select id="kpSoort" hidden>
+      <option value="kast">Schutterskaart</option>
+      <option value="korps">Korpskaart</option>
+    </select>
+    <select id="kpLocatie" hidden></select>
+
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <div class="meta"><b>Schutters</b></div>
+      <div class="row">
+        <button class="ghost" id="kpAlles" type="button">Alles aanvinken</button>
+        <button class="ghost" id="kpGeen" type="button">Alles uitvinken</button>
+      </div>
+    </div>
+    <div id="kpSchutters" style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 12px;padding:10px;border:1px solid #e3ded0;border-radius:10px;background:#fbfaf6"></div>
+
+    <div class="row">
+      <button id="kpPdf">📄 PDF opslaan</button>
+      <button class="ghost" id="kpWa">💬 PDF via WhatsApp</button>
+    </div>
+    <div class="meta" style="margin-top:6px">Bij een wedstrijd in de kast maak je een schutterskaart. Bij een buitenwedstrijd maak je een korpskaart.</div>
+    <details style="margin:10px 0"><summary><b>Voorbeeld op het scherm</b> (klik om te openen)</summary>
+      <div style="margin-top:8px"><div class="meta" style="margin-bottom:8px">Van de huidige ronde van de wedstrijd. Hij past zich aan bij elke wijziging.</div>
     <div id="kKorpsWeer"></div>
+      </div>
+    </details>
+
   </div>
+
+  <details class="card" id="kKaartWrap">
+    <summary><b>Schutterskaarten</b> (klik om te openen)</summary>
+    <div id="kKaart" style="margin-top:10px"></div>
+  </details>
+
 </section>
 
 <!-- SCOREBORD (voor het tweede scherm) -->
@@ -677,6 +763,18 @@ body.sb td.tot{color:var(--accent)}
   <div>
     <div class="nb-label" id="nbLabel"></div>
     <div class="nb-name" id="nbName"></div>
+  </div>
+</div>
+
+<div class="modal" id="bomenModal" hidden>
+  <div class="mbox">
+    <h2>Bomen van deze wedstrijd</h2>
+    <div class="klein">Buitenwedstrijd: tot 10 bomen. Geef elke boom een naam en vink aan welke bomen gebruikt worden.</div>
+    <div id="bomenLijst" style="margin-top:10px"></div>
+    <div class="acties">
+      <button class="ghost" id="bomenAnnuleer">Annuleren</button>
+      <button id="bomenOpslaan">✓ Opslaan</button>
+    </div>
   </div>
 </div>
 
@@ -808,6 +906,7 @@ function normaliseerData(){
   });
 }
 function saveAll(){
+  planBackup();
   try {
     localStorage.setItem(DATA_KEY, JSON.stringify({ players, wedstrijden, nextPlayerId, nextWedId, activeWed, announce, openPlayer, schietPid, lastShot }));
     return true;
@@ -866,6 +965,8 @@ function resizeFoto(file){
 function nieuwEntry(){ return { round: 1, validated: [], shots: [] }; }
 function getE(w, pid){ return w.entries[pid] || { ...nieuwEntry(), round: w.round || 1 }; }
 function ensureE(w, pid){ if (!w.entries[pid]) w.entries[pid] = { ...nieuwEntry(), round: w.round || 1 }; return w.entries[pid]; }
+// Korte naam voor de wedstrijd van de puntentelling
+function curW(){ return curWed(); }
 function curWed(){
   return wedstrijden.find(w => w.id === activeWed) || wedstrijden[0] || {
     id: null, naam: 'Geen wedstrijd', datum: vandaag(), gevalideerd: false,
@@ -876,7 +977,16 @@ function shotPts(s){ return s.hit ? pts[s.size] : pts[s.size + 'Mis']; }
 function roundPts(e, nr){ return e.shots.filter(s => s.round === nr).reduce((t, s) => t + shotPts(s), 0); }
 function roundHasShots(e, nr){ return e.shots.some(s => s.round === nr); }
 function totalE(e){ return e.shots.reduce((t, s) => t + shotPts(s), 0); }
-function isLocked(e, w){ return w.gevalideerd || e.validated.includes(e.round); }
+// Een afgesloten wedstrijd: wijzigen alleen na het wachtwoord (voor deze pagina-sessie onthouden)
+let ontgrendeldWed = {};
+async function afgeslotenOk(w, actie){
+  if (!w.gevalideerd) return true;
+  if (ontgrendeldWed[w.id]) return true;
+  const ok = await controleerWw(actie);
+  if (ok) ontgrendeldWed[w.id] = true;
+  return ok;
+}
+function isLocked(e, w){ return e.validated.includes(e.round); }
 function countsE(e, nr){
   const c = { groot:{raak:0,mis:0}, klein:{raak:0,mis:0} };
   e.shots.filter(s => s.round === nr).forEach(s => c[s.size][s.hit ? 'raak' : 'mis']++);
@@ -1085,9 +1195,11 @@ function removeFoto(pid){
 
 
 /* ---------- locaties (boom of kast) ---------- */
+// Locaties zijn: Kast, plus de bomen van de buitenwedstrijden (zonder dubbele namen)
 function getLocaties(){
-  try { const l = JSON.parse(localStorage.getItem('winbuck-locaties')); if (Array.isArray(l) && l.length) return l; } catch (e) {}
-  return ['Kast', 'Boom 1 Links', 'Boom 1 Rechts'];
+  const bomen = [];
+  wedstrijden.forEach(w => { if (isBuiten(w)) bomenVan(w).forEach(b => { if (!bomen.includes(b.naam)) bomen.push(b.naam); }); });
+  return ['Kast', ...bomen];
 }
 function bewaarLocaties(l){ try { localStorage.setItem('winbuck-locaties', JSON.stringify(l)); } catch (e) {} }
 function renderLocaties(){
@@ -1096,7 +1208,7 @@ function renderLocaties(){
   const l = getLocaties();
   el.innerHTML = 'Locaties: ' + l.map((x, i) => `<span class="badge" style="margin:2px">${esc(x)} <a href="#" onclick="verwijderLocatie(${i});return false;" style="color:inherit;margin-left:4px">✕</a></span>`).join(' ');
   const sel = document.getElementById('wedLocIn');
-  if (sel) sel.innerHTML = l.map(x => `<option>${esc(x)}</option>`).join('');
+  if (sel) sel.innerHTML = l.filter(x => x.toLowerCase() !== 'kast').map(x => `<option>${esc(x)}</option>`).join('');
 }
 function voegLocatieToe(){
   const i = document.getElementById('locNieuw');
@@ -1117,22 +1229,71 @@ function verwijderLocatie(i){
   renderLocaties();
   renderWedBeheer();
 }
-function zetLocatie(wid, naam){
+async function zetLocatie(wid, naam){
   const w = wedstrijden.find(x => x.id === wid);
   if (!w) return;
+  if (!(await afgeslotenOk(w, 'de locatie te wijzigen'))) return;
   w.locatie = naam;
   saveAll();
   renderPunten();
 }
 
+/* ---------- bomen (buitenwedstrijden, tot 10) ---------- */
+function isBuiten(w){ return (w.locatie || 'Kast').toLowerCase() !== 'kast'; }
+function bomenVan(w){
+  if (!Array.isArray(w.bomen) || !w.bomen.length) {
+    w.bomen = Array.from({ length: 10 }, (_, i) => ({ nr: i + 1, naam: 'Boom ' + (i + 1), actief: i < 3 }));
+  }
+  return w.bomen;
+}
+function openBomen(){
+  const w = curW();
+  if (!w || !isBuiten(w)) { alert('Bomen zijn alleen nodig bij een buitenwedstrijd.'); return; }
+  const lijst = bomenVan(w);
+  document.getElementById('bomenLijst').innerHTML = lijst.map(b => `
+    <div class="item" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #eee">
+      <span style="width:28px;font-weight:700">${b.nr}</span>
+      <input type="text" class="zoek" data-nr="${b.nr}" value="${esc(b.naam)}" style="flex:1">
+      <label class="meta" style="white-space:nowrap"><input type="checkbox" data-actief="${b.nr}" ${b.actief ? 'checked' : ''}> in gebruik</label>
+    </div>`).join('');
+  document.getElementById('bomenModal').hidden = false;
+}
+async function slaBomenOp(){
+  const w = curW();
+  if (!(await afgeslotenOk(w, 'de bomen te wijzigen'))) return;
+  const lijst = bomenVan(w);
+  lijst.forEach(b => {
+    const naam = document.querySelector(`#bomenLijst input[data-nr="${b.nr}"]`).value.trim();
+    b.naam = naam || ('Boom ' + b.nr);
+    b.actief = document.querySelector(`#bomenLijst input[data-actief="${b.nr}"]`).checked;
+  });
+  document.getElementById('bomenModal').hidden = true;
+  saveAll();
+  renderPunten();
+}
+
 /* ---------- wedstrijden beheren (instellingen) ---------- */
+function kiesWedType(t){
+  document.getElementById('wedTypeIn').value = t;
+  document.getElementById('typeKast').classList.toggle('actief', t === 'Kast');
+  document.getElementById('typeBuiten').classList.toggle('actief', t === 'Buiten');
+  document.getElementById('bomenVeld').hidden = t !== 'Buiten';
+}
 function addWedFromForm(){
   const naamIn = document.getElementById('wedNaamIn');
   const datumIn = document.getElementById('wedDatumIn');
   const naam = naamIn.value.trim();
-  const datum = datumIn.value || vandaag();
+  const datum = datumIn.value;
+  if (!datum) { alert('Vul eerst de datum van de wedstrijd in.'); datumIn.focus(); return; }
+  const type = document.getElementById('wedTypeIn').value;
   const w = nieuweWedstrijd(naam || `Wedstrijd ${datumNL(datum)}`, datum);
-  w.locatie = document.getElementById('wedLocIn').value || 'Kast';
+  if (type === 'Buiten') {
+    const n = Number(document.getElementById('wedBomenAantal').value) || 1;
+    w.locatie = 'Buiten';
+    w.bomen = Array.from({ length: n }, (_, i) => ({ nr: i + 1, naam: 'Boom ' + (i + 1), actief: true }));
+  } else {
+    w.locatie = 'Kast';
+  }
   wedstrijden.push(w);
   activeWed = w.id;
   openPlayer = null;
@@ -1140,7 +1301,9 @@ function addWedFromForm(){
   saveAll();
   renderInstellingen();
 }
-function delWed(id){
+async function delWed(id){
+  if (!localStorage.getItem('winbuck-ww')) { alert('Stel eerst een wachtwoord in bij Instellingen > Wachtwoord. Daarmee kun je wedstrijden verwijderen.'); return; }
+  if (!(await controleerWw('een wedstrijd te verwijderen'))) return;
   const w = wedstrijden.find(x => x.id === id);
   if (!w || !confirm(`${w.naam} verwijderen? Alle scores van deze wedstrijd gaan verloren.`)) return;
   wedstrijden = wedstrijden.filter(x => x.id !== id);
@@ -1151,15 +1314,31 @@ function delWed(id){
 }
 function renderWedBeheer(){
   const el = document.getElementById('wedBeheer');
-  el.innerHTML = wedstrijden.map(w => `
-    <div class="list-item">
-      <span>${esc(w.naam)} · ${esc(datumNL(w.datum))} ${w.gevalideerd ? '<span class="badge">✓ gevalideerd</span>' : ''}</span>
-      <select onchange="zetLocatie(${w.id}, this.value)" title="Locatie" style="max-width:170px">${getLocaties().map(l => `<option ${l === (w.locatie || 'Kast') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      <button class="ghost" onclick="openDeelnemers(${w.id})">Deelnemers</button>
-      <button class="ghost" onclick="delWed(${w.id})">Verwijderen</button>
-    </div>`).join('');
+  const gesorteerd = [...wedstrijden].sort((a, b) => (a.datum < b.datum ? 1 : -1));
+  el.innerHTML = gesorteerd.length ? `
+    <h3 style="margin:0 0 6px">Gespeelde wedstrijden</h3>
+    <div class="tablewrap"><table class="wed-tabel">
+      <thead><tr><th>Datum</th><th>Naam</th><th>Plaats</th><th>Bomen</th><th>Status</th><th></th></tr></thead>
+      <tbody>${gesorteerd.map(w => {
+        const buiten = isBuiten(w);
+        const bomen = buiten ? bomenVan(w).filter(b => b.actief).length : '–';
+        return `<tr>
+          <td>${esc(datumNL(w.datum))}</td>
+          <td>${esc(w.naam)}</td>
+          <td>${buiten ? '🌳 Buiten' : '🏠 Kast'}</td>
+          <td>${bomen}</td>
+          <td>${w.gevalideerd ? '✓ afgesloten' : 'open'}</td>
+          <td>
+            <button class="ghost" onclick="openDeelnemers(${w.id})">👥 Deelnemers</button>
+            ${w.gevalideerd
+              ? `<button class="ghost" onclick="heropenWedId(${w.id})">↺ Heropenen</button>`
+              : `<button onclick="afsluitenWed(${w.id})">✓ Afsluiten</button>`}
+            <button class="ghost" onclick="delWed(${w.id})">Verwijderen</button>
+          </td>
+        </tr>`; }).join('')}
+      </tbody></table></div>` : '<div class="empty">Nog geen wedstrijden.</div>';
   const d = document.getElementById('wedDatumIn');
-  if (!d.value) d.value = vandaag();
+  if (d && !d.value) d.value = vandaag();
 }
 
 /* ---------- schutterij / logo ---------- */
@@ -1185,6 +1364,7 @@ function onLogoChange(e){
   const reader = new FileReader();
   reader.onload = () => {
     schut.logo = reader.result;
+    bereidZwartLogoVoor();
     saveSchut();
     renderInstellingen();
     renderHeaderLogo();
@@ -1219,10 +1399,34 @@ function validateWed(){
   if (!aantal) { alert('Er zijn nog geen schoten in deze wedstrijd.'); return; }
   if (!confirm(`${w.naam} valideren? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
+  ontgrendeldWed[w.id] = false;
   openPlayer = null;
   saveAll();
   renderPunten();
   if (schut.vraagDiploma) openModal('vraag');
+}
+// Afsluiten en heropenen vanuit het tabblad Wedstrijden (voor elke wedstrijd)
+function afsluitenWed(id){
+  const w = wedstrijden.find(x => x.id === id);
+  if (!w) return;
+  const aantal = Object.values(w.entries || {}).reduce((t, e) => t + (e.shots || []).length, 0);
+  if (!aantal) { alert('Er zijn nog geen schoten in deze wedstrijd.'); return; }
+  if (!confirm(`${w.naam} afsluiten? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
+  w.gevalideerd = true;
+  ontgrendeldWed[w.id] = false;
+  openPlayer = null;
+  saveAll();
+  renderWedBeheer();
+  if (curWed() && curWed().id === id && schut.vraagDiploma) openModal('vraag');
+}
+async function heropenWedId(id){
+  const w = wedstrijden.find(x => x.id === id);
+  if (!w || !w.gevalideerd) return;
+  if (!confirm(`${w.naam} heropenen? De diploma's zijn dan niet meer beschikbaar tot je opnieuw afsluit.`)) return;
+  if (!(await controleerWw('de wedstrijd te heropenen'))) return;
+  w.gevalideerd = false;
+  saveAll();
+  renderWedBeheer();
 }
 async function heropenWed(){
   const w = curWed();
@@ -1251,9 +1455,9 @@ function selectWed(id){
   saveAll();
   renderPunten();
 }
-function resetWed(){
+async function resetWed(){
   const w = curWed();
-  if (w.gevalideerd) { alert('Deze wedstrijd is gevalideerd. Heropen hem eerst.'); return; }
+  if (!(await afgeslotenOk(w, 'alle scores van deze wedstrijd te wissen'))) return;
   if (!confirm(`Alle scores en validaties van ${w.naam} wissen?`)) return;
   w.entries = {};
   openPlayer = null;
@@ -1314,9 +1518,9 @@ function openRondeModal(modus, nr){
   document.getElementById('modal').hidden = false;
   setTimeout(() => document.getElementById('rG').focus(), 50);
 }
-function saveRonde(nr){
+async function saveRonde(nr){
   const w = curWed();
-  if (w.gevalideerd) { alert('Deze wedstrijd is gevalideerd.'); return; }
+  if (!(await afgeslotenOk(w, 'de rondes te wijzigen'))) return;
   const g = Math.max(0, parseInt(document.getElementById('rG').value, 10) || 0);
   const k = Math.max(0, parseInt(document.getElementById('rK').value, 10) || 0);
   w.rondes = w.rondes || {};
@@ -1324,19 +1528,19 @@ function saveRonde(nr){
   closeModal();
   setRound(nr);
 }
-function nieuweRonde(){
+async function nieuweRonde(){
   const players = wedPlayers(curWed());
   const w = curWed();
-  if (w.gevalideerd) return;
+  if (!(await afgeslotenOk(w, 'een nieuwe ronde toe te voegen'))) return;
   const nr = Math.max(...Object.keys(w.rondes || {}).map(Number), w.round || 1, maxRoundW(w)) + 1;
   if (nr > MAX_ROUNDS) { alert('Er kunnen maximaal 10 rondes worden gespeeld.'); return; }
   const nogOpen = players.some(p => !getE(w, p.id).validated.includes(w.round || 1));
   if (nogOpen && !confirm(`Niet alle schutters hebben ronde ${w.round || 1} gevalideerd. Toch een nieuwe ronde starten?`)) return;
   openRondeModal('nieuw', nr);
 }
-function rondeInstellen(){
+async function rondeInstellen(){
   const w = curWed();
-  if (w.gevalideerd) return;
+  if (!(await afgeslotenOk(w, 'de rondes in te stellen'))) return;
   openRondeModal('bewerk', w.round || 1);
 }
 
@@ -1347,9 +1551,9 @@ function toggle(pid){
   saveAll();
   renderPunten();
 }
-function setRound(nr){
+async function setRound(nr){
   const w = curWed();
-  if (w.gevalideerd) return;
+  if (!(await afgeslotenOk(w, 'de ronde te wijzigen'))) return;
   w.round = Number(nr);
   players.forEach(p => ensureE(w, p.id).round = w.round);
   saveAll();
@@ -1361,8 +1565,9 @@ function rondeStatus(w, e, size){
   const max = !r ? 0 : (size === 'groot' ? r.groot : r.klein);
   return { gebruikt, max, vol: !r || gebruikt >= max };
 }
-function shoot(pid, size, hit){
+async function shoot(pid, size, hit){
   const w = curWed();
+  if (w.gevalideerd && !(await afgeslotenOk(w, 'een schot in een afgesloten wedstrijd te wijzigen'))) return;
   const e = ensureE(w, pid);
   if (isLocked(e, w)) return;
   const p = players.find(x => x.id === pid);
@@ -1411,9 +1616,10 @@ function validatePlayer(pid){
 let delOrder = [];          // volgorde van alle schutters in het venster
 let delChecked = new Set(); // welke schutters meedoen
 let delWid = null;
-function openDeelnemers(wid){
+async function openDeelnemers(wid){
   const w = wedstrijden.find(x => x.id === wid);
   if (!w) return;
+  if (!(await afgeslotenOk(w, 'de deelnemers te wijzigen'))) return;
   if (!players.length) { alert('Voeg eerst schutters toe aan de database (Instellingen > Schutters).'); return; }
   delWid = wid;
   const huidig = w.deelnemers || players.map(p => p.id);
@@ -1553,9 +1759,8 @@ function renderWedBar(){
     const ingesteld = !!(w.rondes || {})[w.round || 1];
     document.getElementById('rondeInstBtn').classList.toggle('actie', !ingesteld && !w.gevalideerd);
     document.getElementById('nieuweRondeBtn').classList.toggle('actie', klaar && !w.gevalideerd);
-    document.getElementById('validateWedBtn').classList.toggle('actie', klaar && !w.gevalideerd);
   }
-  document.getElementById('validateWedBtn').disabled = w.gevalideerd;
+  document.getElementById('bomenKnop').hidden = !isBuiten(w);
   document.getElementById('heropenWedBtn').disabled = !w.gevalideerd;
   document.getElementById('resetWedBtn').disabled = w.gevalideerd;
 }
@@ -1664,7 +1869,7 @@ function renderPunten(){
 
 /* ---------- overzicht ---------- */
 function renderOverzicht(){
-  const tk = document.getElementById('totaalKlassement');
+  const tk = document.getElementById('totaalKlassement') || document.createElement('div');
   if (!players.length) {
     tk.innerHTML = '<div class="empty">Nog geen schutters.</div>';
   } else {
@@ -1686,7 +1891,7 @@ function renderOverzicht(){
       </table>`;
   }
 
-  const pw = document.getElementById('perWedstrijd');
+  const pw = document.getElementById('perWedstrijd') || document.createElement('div');
   if (!wedstrijden.length || !players.length) {
     pw.innerHTML = '<div class="empty">Nog geen gegevens.</div>';
   } else {
@@ -1740,7 +1945,7 @@ function plaatsTekst(pos, gedeeld){
   return gedeeld ? `gedeelde ${basis}` : basis;
 }
 function diplomaHTML(r, w, gedeeld){
-  const logo = schut.logo ? `<img src="${schut.logo}" alt="Logo">` : '';
+  const logo = (window.schutLogoZ || schut.logo) ? `<img src="${(window.schutLogoZ || schut.logo)}" alt="Logo">` : '';
   return `
   <div class="diploma">
     <div class="dlogo">${logo}</div>
@@ -1804,9 +2009,9 @@ async function drawDiploma(r, w, gedeeld){
   g.textBaseline = 'top';
   let y = 110;
 
-  if (schut.logo) {
+  if ((window.schutLogoZ || schut.logo)) {
     try {
-      const img = await loadImg(schut.logo);
+      const img = await loadImg((window.schutLogoZ || schut.logo));
       const s = Math.min(420 / img.width, 150 / img.height);
       const iw = img.width * s, ih = img.height * s;
       g.drawImage(img, (W - iw) / 2, y, iw, ih);
@@ -2045,9 +2250,9 @@ function excelKop(wb, ws, titel, ondertitel, aantalKol){
   }
   ws.getColumn(1).width = Math.max(ws.getColumn(1).width || 0, 16);
 
-  if (schut.logo) {
-    const ext = schut.logo.startsWith('data:image/jpeg') ? 'jpeg' : 'png';
-    const id = wb.addImage({ base64: schut.logo.split(',')[1], extension: ext });
+  if ((window.schutLogoZ || schut.logo)) {
+    const ext = (window.schutLogoZ || schut.logo).startsWith('data:image/jpeg') ? 'jpeg' : 'png';
+    const id = wb.addImage({ base64: (window.schutLogoZ || schut.logo).split(',')[1], extension: ext });
     ws.addImage(id, { tl: { col: 0.12, row: 0.1 }, ext: { width: 100, height: 100 } });
   }
 }
@@ -2218,6 +2423,31 @@ function saveInstellingen(){
   setTimeout(() => status.textContent = '', 2000);
 }
 
+/* ---------- zwart logo (voor alle afdrukken en PDF's) ---------- */
+async function bereidZwartLogoVoor(){
+  window.schutLogoZ = '';
+  if (!(window.schutLogoZ || schut.logo)) return;
+  try {
+    const img = new Image();
+    img.src = schut.logo;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const a = d.data[i + 3];
+      const lum = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
+      const donker = a > 20 && lum < 235;
+      d.data[i] = 0; d.data[i + 1] = 0; d.data[i + 2] = 0;
+      d.data[i + 3] = donker ? 255 : 0;
+    }
+    ctx.putImageData(d, 0, 0);
+    window.schutLogoZ = c.toDataURL('image/png');
+  } catch (e) { window.schutLogoZ = ''; }
+}
+
 /* ---------- wachtwoord voor aanpassingen na validatie ---------- */
 async function hashWw(tekst){
   const enc = new TextEncoder().encode(tekst);
@@ -2248,7 +2478,8 @@ async function wwInstellen(){
   if (!nieuw) return;
   try { localStorage.setItem('winbuck-ww', await hashWw(nieuw)); } catch (e) { alert('Wachtwoord kon niet worden opgeslagen.'); return; }
   renderWwInfo();
-  alert('Wachtwoord opgeslagen.');
+  const code = await slaHerstelCodeOp();
+  alert('Wachtwoord opgeslagen.\n\nHERSTELCODE: ' + code + '\n\nBewaar deze code veilig. Hij wordt maar één keer getoond. Met deze code kun je een nieuw wachtwoord kiezen als je het bent vergeten.');
 }
 async function wwVerwijderen(){
   const huidig = localStorage.getItem('winbuck-ww');
@@ -2257,7 +2488,43 @@ async function wwVerwijderen(){
   if (oud === null) return;
   if ((await hashWw(oud)) !== huidig) { alert('Wachtwoord onjuist.'); return; }
   localStorage.removeItem('winbuck-ww');
+  localStorage.removeItem('winbuck-herstel');
   renderWwInfo();
+}
+// Herstelcode: 12 tekens in 3 groepen van 4, eenmalig getoond. Alleen de hash wordt bewaard.
+function maakHerstelCode(){
+  const alf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const b = new Uint8Array(12);
+  crypto.getRandomValues(b);
+  let s = '';
+  for (const x of b) s += alf[x % alf.length];
+  return s.match(/.{4}/g).join('-');
+}
+async function slaHerstelCodeOp(){
+  const code = maakHerstelCode();
+  try { localStorage.setItem('winbuck-herstel', await hashWw(code.replace(/-/g, ''))); } catch (e) {}
+  return code;
+}
+async function wwNieuweHerstelcode(){
+  if (!localStorage.getItem('winbuck-ww')) { alert('Stel eerst een wachtwoord in.'); return; }
+  if (!(await controleerWw('een nieuwe herstelcode te maken'))) return;
+  const code = await slaHerstelCodeOp();
+  alert('NIEUWE HERSTELCODE: ' + code + '\n\nDe vorige herstelcode werkt niet meer. Bewaar deze code veilig.');
+}
+// Wachtwoord vergeten: met de herstelcode een nieuw wachtwoord kiezen
+async function herstelMetCode(){
+  const invoer = await askPw('Voer de herstelcode in (met of zonder streepjes):');
+  if (!invoer) return false;
+  const sleutel = invoer.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const opgeslagen = localStorage.getItem('winbuck-herstel');
+  if (!opgeslagen || (await hashWw(sleutel)) !== opgeslagen) { alert('Herstelcode onjuist.'); return false; }
+  const nieuw = await askPw('Kies een nieuw wachtwoord:');
+  if (!nieuw) return false;
+  localStorage.setItem('winbuck-ww', await hashWw(nieuw));
+  const code = await slaHerstelCodeOp();
+  renderWwInfo();
+  alert('Nieuw wachtwoord ingesteld.\n\nNIEUWE HERSTELCODE: ' + code + '\n\nBewaar deze code veilig.');
+  return true;
 }
 // Vraagt het wachtwoord als er één is ingesteld. Zonder wachtwoord mag het.
 async function controleerWw(actie){
@@ -2265,9 +2532,9 @@ async function controleerWw(actie){
   if (!opgeslagen) return true;
   const invoer = await askPw(`Wachtwoord nodig om ${actie}:`);
   if (invoer === null) return false;
-  const ok = (await hashWw(invoer)) === opgeslagen;
-  if (!ok) alert('Wachtwoord onjuist.');
-  return ok;
+  if ((await hashWw(invoer)) === opgeslagen) return true;
+  if (confirm('Wachtwoord onjuist. Wachtwoord vergeten? Dan kun je met je herstelcode een nieuw wachtwoord kiezen.')) return await herstelMetCode();
+  return false;
 }
 
 /* ---------- back-up (export/import als .json) ---------- */
@@ -2601,9 +2868,9 @@ async function tekenKaartMain(w, p){
   g.strokeStyle = '#2e5e3e'; g.lineWidth = 8; g.strokeRect(20, 20, W - 40, H - 40);
   g.textAlign = 'center'; g.textBaseline = 'top';
   let y = 50;
-  if (schut.logo) {
+  if ((window.schutLogoZ || schut.logo)) {
     try {
-      const img = await laadAfb(schut.logo);
+      const img = await laadAfb((window.schutLogoZ || schut.logo));
       const s = Math.min(240 / img.width, 100 / img.height);
       g.drawImage(img, (W - img.width * s) / 2, y, img.width * s, img.height * s);
       y += img.height * s + 14;
@@ -2730,9 +2997,9 @@ async function tekenKorpskaart(w, nr){
   g.font = 'bold 30px Georgia'; g.fillText(`Vereniging: ${schut.naam || ''}`, 40, 36);
   g.font = '24px Georgia'; g.fillText(`${w.naam}  ·  Ronde ${nr}  ·  ${datumNL(w.datum)}`, 40, 84);
   g.font = 'italic 30px Georgia'; g.fillStyle = '#333'; g.fillText('Oud Limburgs Schuttersfeest', 40, 140);
-  if (schut.logo) {
+  if ((window.schutLogoZ || schut.logo)) {
     try {
-      const img = await laadAfb(schut.logo);
+      const img = await laadAfb((window.schutLogoZ || schut.logo));
       const s = Math.min(170 / img.width, 150 / img.height);
       g.drawImage(img, W - 40 - img.width * s, 30, img.width * s, img.height * s);
     } catch (err) {}
@@ -2874,14 +3141,18 @@ const PDF_ONDERDELEN = [
   { id: 'verloop', label: 'Verloop per ronde' },
   { id: 'trefschot', label: 'Trefpercentage per schot' },
   { id: 'serie', label: 'Langste reeks raak' },
-  { id: 'buks', label: 'Grote en kleine buks' }
+  { id: 'buks', label: 'Grote en kleine buks' },
+  { id: 'puntenwed', label: 'Punten per wedstrijd (alle schutters)' },
+  { id: 'persoonlijk', label: 'Persoonlijk beste en deelname' },
+  { id: 'verdeling', label: 'Verdeling van de totaalscores' },
+  { id: 'kaart', label: 'Schietkaarten per wedstrijd (kast: schutterskaart, buiten: korpskaart)' }
 ];
 function vulPdfKeuzes(){
   const sp = document.getElementById('pdfSpeler');
   const vorigeSpeler = sp.value;
   sp.innerHTML = '<option value="alle">Alle schutters</option>' + players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   if (vorigeSpeler) sp.value = vorigeSpeler;
-  const wd = document.getElementById('pdfWed');
+  const wd = document.getElementById('pdfWed') || document.createElement('select');
   const vorigeWed = wd.value;
   wd.innerHTML = '<option value="alle">Alle wedstrijden</option>' + wedstrijden.map(w => `<option value="${w.id}">${esc(w.naam)} (${esc(datumNL(w.datum))})</option>`).join('');
   if (vorigeWed) wd.value = vorigeWed;
@@ -2893,7 +3164,7 @@ function vulPdfKeuzes(){
 }
 function pdfGekozen(){
   const sp = document.getElementById('pdfSpeler').value;
-  const wv = document.getElementById('pdfWed').value;
+  const wv = String(statFilterWed() === null ? 'alle' : statFilterWed());
   const onderdelen = [...document.querySelectorAll('#pdfOnderdelen input:checked')].map(i => i.value);
   return {
     spelers: sp === 'alle' ? players : players.filter(p => p.id === Number(sp)),
@@ -2945,32 +3216,47 @@ async function bouwPdf(){
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const groen = [46, 94, 62];
   let y = 16;
-  if (schut.logo) {
-    try { doc.addImage(schut.logo, schut.logo.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', 14, 10, 30, 30); } catch (e) {}
+  if ((window.schutLogoZ || schut.logo)) {
+    try { doc.addImage((window.schutLogoZ || schut.logo), (window.schutLogoZ || schut.logo).startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', 14, 10, 30, 30); } catch (e) {}
   }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...groen);
   doc.text(schut.naam || 'Schutterij', 50, 18);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(60);
   const wNaam = wedFilter === null ? 'Alle wedstrijden' : (wedstrijden.find(w => w.id === wedFilter) || {}).naam;
-  doc.text(`Statistieken · ${wNaam || ''}`, 50, 25);
+  doc.text(`Periode: ${periodeTekst(wedFilter)}`, 50, 25);
   doc.text(`Gemaakt op ${new Date().toLocaleDateString('nl-BE')}`, 50, 31);
   doc.setDrawColor(...groen); doc.setLineWidth(0.8); doc.line(14, 44, 196, 44);
   y = 52;
 
+  const kleineKop = () => {
+    const logo = window.schutLogoZ || schut.logo;
+    if (logo) { try { doc.addImage(logo, logo.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', 14, 5, 14, 14); } catch (e) {} }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(46, 94, 62);
+    doc.text(schut.naam || 'Schutterij', 32, 11);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60);
+    doc.text('Periode: ' + periodeTekst(wedFilter), 32, 16);
+    doc.setDrawColor(46, 94, 62); doc.setLineWidth(0.4); doc.line(14, 21, 196, 21);
+    doc.setTextColor(0);
+  };
   const kop = (titel) => {
-    if (y > 255) { doc.addPage(); y = 20; }
+    if (y > 255) { doc.addPage(); y = 30; kleineKop(); }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...groen);
     doc.text(titel, 14, y); y += 4;
     doc.setTextColor(0);
   };
   const tabel = (koppen, rijen) => {
-    doc.autoTable({ startY: y, head: [koppen], body: rijen, theme: 'grid', styles: { fontSize: 9 },
-      headStyles: { fillColor: groen, textColor: 255 }, margin: { left: 14, right: 14 } });
+    const kolommen = koppen.length;
+    const tekst = kolommen > 7 ? 7 : 9;
+    doc.autoTable({ startY: y, head: [koppen], body: rijen, theme: 'grid', styles: { fontSize: tekst, cellPadding: 2, halign: 'center' },
+      headStyles: { fillColor: groen, textColor: 255, halign: 'center' }, columnStyles: { 0: { halign: 'left' } },
+      margin: { left: 14, right: 14, top: 30, bottom: 16 },
+      didDrawPage: d => { if (d.pageNumber > 1) kleineKop(); } });
     y = doc.lastAutoTable.finalY + 10;
   };
 
   if (onderdelen.includes('sam')) {
     kop('Samenvatting');
+    y = await pdfGrafiek(doc, y, 'klass', wedFilter);
     tabel(['Schutter', 'Wedstrijden', 'Totaal', 'Gemiddeld', '% raak', 'Groot raak', 'Klein raak', 'Gemist'],
       spelers.map(p => { const s = statsVoor(p.id, wedFilter); return [p.name, s.gespeeld, fmt(s.totaal), fmt2(s.gemiddelde), s.pctRaak + '%', s.gR, s.kR, s.mis]; })
         .filter(r => r[1] > 0));
@@ -2986,19 +3272,67 @@ async function bouwPdf(){
   }
   if (onderdelen.includes('kl')) {
     kop('Klassement');
+    y = await pdfGrafiek(doc, y, 'klass', wedFilter);
     const rijen = spelers.map(p => ({ p, s: statsVoor(p.id, wedFilter) })).filter(r => r.s.gespeeld)
       .sort((a, b) => b.s.gemiddelde - a.s.gemiddelde || b.s.totaal - a.s.totaal);
     tabel(['#', 'Schutter', 'Wedstrijden', 'Totaal', 'Gemiddeld', '% raak'],
       rijen.map((r, i) => [i + 1, r.p.name, r.s.gespeeld, fmt(r.s.totaal), fmt2(r.s.gemiddelde), r.s.pctRaak + '%']));
   }
-  if (onderdelen.includes('verloop')) { kop('Verloop per ronde'); tabel(['Ronde', 'Gemiddeld punten'], pdfVerloop(wedFilter)); }
-  if (onderdelen.includes('trefschot')) { kop('Trefpercentage per schot'); tabel(['Schot', 'Raak', 'Totaal', '%'], pdfTref(wedFilter)); }
+  if (onderdelen.includes('puntenwed')) {
+    kop('Punten per wedstrijd');
+    const weds = wedstrijden.filter(w => wedFilter === null || w.id === wedFilter);
+    tabel(['Schutter', ...weds.map(w => datumNL(w.datum)), 'Totaal'],
+      spelers.map(p => {
+        const cellen = weds.map(w => { const e = w.entries[p.id]; return e && e.shots.length ? fmt(totalE(e)) : '–'; });
+        const tot = weds.reduce((t, w) => { const e = w.entries[p.id]; return t + (e ? totalE(e) : 0); }, 0);
+        return [p.name, ...cellen, fmt(tot)];
+      }));
+  }
+  if (onderdelen.includes('persoonlijk')) {
+    kop('Persoonlijk beste en deelname');
+    const rijen = spelers.map(p => {
+      let beste = null, wed = 0, gest = 0;
+      wedstrijden.filter(w => wedFilter === null || w.id === wedFilter).forEach(w => {
+        const e = w.entries[p.id];
+        if (!e || !e.shots.length) return;
+        wed++;
+        const t = totalE(e);
+        if (beste === null || t > beste.t) beste = { t, naam: w.naam };
+        if ((w.vertrokken || []).includes(p.id)) gest++;
+      });
+      return [p.name, beste ? fmt(beste.t) : '–', beste ? beste.naam : '–', wed, gest];
+    }).filter(r => r[3] > 0);
+    tabel(['Schutter', 'Beste totaal', 'In wedstrijd', 'Wedstrijden', 'Vroegtijdig gestopt'], rijen.length ? rijen : [['–', '–', '–', 0, 0]]);
+  }
+  if (onderdelen.includes('verdeling')) {
+    kop('Verdeling van de totaalscores');
+    const scores = [];
+    wedstrijden.filter(w => wedFilter === null || w.id === wedFilter).forEach(w => players.forEach(p => { const e = w.entries[p.id]; if (e && e.shots.length) scores.push(totalE(e)); }));
+    const max = scores.length ? Math.max(...scores) : 0;
+    const stap = Math.max(1, Math.ceil((max || 1) / 5));
+    const rijen = [];
+    for (let lo = 0; lo <= max; lo += stap) rijen.push([`${lo}–${lo + stap - 1} punten`, scores.filter(s => s >= lo && s < lo + stap).length]);
+    tabel(['Puntenklasse', 'Aantal schutters'], rijen.length ? rijen : [['–', 0]]);
+  }
+  if (onderdelen.includes('verloop')) { kop('Verloop per ronde'); y = await pdfGrafiek(doc, y, 'verloop', wedFilter); tabel(['Ronde', 'Gemiddeld punten'], pdfVerloop(wedFilter)); }
+  if (onderdelen.includes('trefschot')) { kop('Trefpercentage per schot'); y = await pdfGrafiek(doc, y, 'tref', wedFilter); tabel(['Schot', 'Raak', 'Totaal', '%'], pdfTref(wedFilter)); }
   if (onderdelen.includes('serie')) { kop('Langste reeks raak'); tabel(['Schutter', 'Langste reeks'], pdfSerie(spelers, wedFilter)); }
   if (onderdelen.includes('buks')) {
     kop('Grote en kleine buks');
+    y = await pdfGrafiek(doc, y, 'buks', wedFilter);
     tabel(['Schutter', 'Groot raak', '% groot', 'Klein raak', '% klein'],
       spelers.map(p => { const s = statsVoor(p.id, wedFilter); return [p.name, `${s.gR} van ${s.gR + s.gM}`, s.pctGroot + '%', `${s.kR} van ${s.kR + s.kM}`, s.pctKlein + '%']; })
         .filter(r => r[1] !== '0 van 0'));
+  }
+  if (onderdelen.includes('kaart')) {
+    wedstrijden.filter(w => wedFilter === null || w.id === wedFilter).forEach(w => {
+      const deel = wedPlayers(w).filter(p => spelers.some(s => s.id === p.id));
+      if (!deel.length) return;
+      const soort = isBuiten(w) ? 'korps' : 'kast';
+      doc.addPage('a4', 'landscape');
+      kaartKop(doc, w, soort);
+      kaartTabel(doc, w, soort, deel);
+    });
   }
   const bestandsnaam = `statistiek-${spelers.length === 1 ? bestandsnaamVoor(spelers[0].name) : 'alle'}-${new Date().toISOString().slice(0, 10)}.pdf`;
   return { doc, bestandsnaam, spelers };
@@ -3051,6 +3385,82 @@ async function pdfMailen(){
   } catch (e) { if (e && e.name !== 'AbortError') alert('Mailen lukt niet. Sla de PDF op en voeg hem zelf toe.'); }
 }
 
+/* ---------- grafieken (Chart.js) ---------- */
+const GRAF_GROEN = '#2e5e3e', GRAF_BLAUW = '#1f6fb2', GRAF_ROOD = '#b8412e', GRAF_GOUD = '#c9a400';
+let grafieken = {};
+function grafData(f){
+  const spelers = players.filter(p => statsVoor(p.id, f).gespeeld > 0);
+  const klass = spelers.map(p => ({ naam: p.name, s: statsVoor(p.id, f) })).sort((a, b) => b.s.gemiddelde - a.s.gemiddelde);
+  const nrs = [...new Set(wedstrijden.filter(w => f === null || w.id === f).flatMap(w => players.flatMap(p => (w.entries[p.id] ? w.entries[p.id].shots : []).map(s => s.round))))].sort((a, b) => a - b);
+  const verloop = nrs.map(nr => {
+    let som = 0, n = 0;
+    wedstrijden.filter(w => f === null || w.id === f).forEach(w => players.forEach(p => {
+      const e = w.entries[p.id]; if (!e) return;
+      if (e.shots.some(s => s.round === nr)) { som += e.shots.filter(s => s.round === nr).reduce((t, s) => t + shotPts(s), 0); n++; }
+    }));
+    return { nr, gem: n ? som / n : 0 };
+  });
+  let raak = 0, mis = 0;
+  klass.forEach(r => { raak += r.s.raak; mis += r.s.mis; });
+  const tref = [];
+  wedstrijden.filter(w => f === null || w.id === f).forEach(w => players.forEach(p => {
+    const e = w.entries[p.id]; if (!e) return;
+    const teller = {};
+    e.shots.forEach(s => { const k = s.round + '-' + s.size; teller[k] = teller[k] || 0; const i = teller[k]++; tref[i] = tref[i] || { raak: 0, n: 0 }; tref[i].n++; if (s.hit) tref[i].raak++; });
+  }));
+  return { klass, verloop, raak, mis, tref };
+}
+function cfgGrafieken(f){
+  const d = grafData(f);
+  const basis = { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: 'bottom' } } };
+  return {
+    gKlass: { type: 'bar', data: { labels: d.klass.map(r => r.naam), datasets: [{ label: 'Gemiddeld punten', data: d.klass.map(r => +r.s.gemiddelde.toFixed(2)), backgroundColor: GRAF_GROEN }] }, options: { ...basis, indexAxis: 'y', scales: { x: { beginAtZero: true } } } },
+    gVerloop: { type: 'line', data: { labels: d.verloop.map(v => 'Ronde ' + v.nr), datasets: [{ label: 'Gemiddeld punten', data: d.verloop.map(v => +v.gem.toFixed(2)), borderColor: GRAF_BLAUW, backgroundColor: GRAF_BLAUW, tension: 0.25 }] }, options: { ...basis, scales: { y: { beginAtZero: true } } } },
+    gDonut: { type: 'doughnut', data: { labels: ['Raak', 'Gemist'], datasets: [{ data: [d.raak, d.mis], backgroundColor: [GRAF_GROEN, GRAF_ROOD] }] }, options: { ...basis } },
+    gTref: { type: 'bar', data: { labels: d.tref.map((t, i) => 'Schot ' + (i + 1)), datasets: [{ label: '% raak', data: d.tref.map(t => t.n ? Math.round(100 * t.raak / t.n) : 0), backgroundColor: GRAF_GOUD }] }, options: { ...basis, scales: { y: { beginAtZero: true, max: 100 } } } },
+    gBuks: { type: 'bar', data: { labels: d.klass.map(r => r.naam), datasets: [
+      { label: 'Groot raak %', data: d.klass.map(r => r.s.pctGroot), backgroundColor: GRAF_GROEN },
+      { label: 'Klein raak %', data: d.klass.map(r => r.s.pctKlein), backgroundColor: GRAF_BLAUW } ] }, options: { ...basis, scales: { y: { beginAtZero: true, max: 100 } } } }
+  };
+}
+function tekenGrafieken(f){
+  if (typeof Chart === 'undefined') return;
+  const cfg = cfgGrafieken(f);
+  Object.keys(cfg).forEach(id => {
+    const c = document.getElementById(id);
+    if (!c) return;
+    if (grafieken[id]) grafieken[id].destroy();
+    grafieken[id] = new Chart(c, cfg[id]);
+  });
+}
+// Grafiek als afbeelding voor de PDF
+function grafiekPlaatje(config, breedte, hoogte){
+  if (typeof Chart === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = breedte; c.height = hoogte;
+  const ch = new Chart(c, { ...config, options: { ...config.options, responsive: false, maintainAspectRatio: false, animation: false } });
+  const url = c.toDataURL('image/png');
+  ch.destroy();
+  return url;
+}
+async function pdfGrafiek(doc, y, soort, f){
+  const d = grafData(f);
+  const cfg = cfgGrafieken(f);
+  let config = null;
+  if (soort === 'klass') config = cfg.gKlass;
+  if (soort === 'verloop') config = cfg.gVerloop;
+  if (soort === 'tref') config = cfg.gTref;
+  if (soort === 'buks') config = cfg.gBuks;
+  if (soort === 'donut') config = cfg.gDonut;
+  if (!config) return y;
+  const url = grafiekPlaatje(config, 1000, soort === 'donut' ? 500 : 420);
+  if (!url) return y;
+  const hoogte = soort === 'donut' ? 62 : 80;
+  if (y + hoogte > 280) { doc.addPage(); y = 20; }
+  doc.addImage(url, 'PNG', 14, y, 180, hoogte);
+  return y + hoogte + 6;
+}
+
 /* ---------- statistieken ---------- */
 function statFilterWed(){
   const v = document.getElementById('statFilter').value;
@@ -3078,7 +3488,7 @@ function statsVoor(pid, wedFilter){
 function kopHTML(titel){
   const datum = new Date().toLocaleDateString('nl-BE');
   return `<div class="pdfkop">
-    <div class="pk-links">${schut.logo ? `<img src="${schut.logo}" alt="Logo">` : ''}
+    <div class="pk-links">${(window.schutLogoZ || schut.logo) ? `<img src="${(window.schutLogoZ || schut.logo)}" alt="Logo">` : ''}
       <div><div class="pk-titel">${esc(schut.naam || 'Schutterij')}</div><div class="pk-sub">${esc(titel)}</div></div>
     </div>
     <div class="pk-rechts">${esc(datum)}</div>
@@ -3102,6 +3512,17 @@ function printBlok(id){
 }
 
 // Rapport per speler: samenvatting voor de schutter zelf
+// Periode in leesbare tekst: een wedstrijd of alle wedstrijden met de datums ertussen
+function periodeTekst(f){
+  if (f !== null && f !== undefined) {
+    const w = wedstrijden.find(x => x.id === f);
+    return w ? `${w.naam} (${datumNL(w.datum)})` : 'onbekende wedstrijd';
+  }
+  if (!wedstrijden.length) return 'geen wedstrijden';
+  const datums = wedstrijden.map(w => w.datum).filter(Boolean).sort();
+  const eerste = datumNL(datums[0]), laatste = datumNL(datums[datums.length - 1]);
+  return eerste === laatste ? `alle wedstrijden (${eerste})` : `alle wedstrijden (${eerste} t/m ${laatste})`;
+}
 function rapportHTML(p){
   const f = statFilterWed();
   const s = statsVoor(p.id, f);
@@ -3113,6 +3534,7 @@ function rapportHTML(p){
     return `<tr><td style="text-align:left">${esc(w.naam)}</td><td>${esc(datumNL(w.datum))}</td><td>${fmt(totalE(e))}</td><td>${g.filter(x => x.hit).length} / ${g.length}</td><td>${k.filter(x => x.hit).length} / ${k.length}</td></tr>`;
   }).filter(Boolean).join('');
   return `
+    <div class="rapport-blok"><div class="meta"><b>Periode:</b> ${esc(periodeTekst(f))}</div></div>
     <div class="rapport-blok"><h3>${esc(p.name)}</h3>
       ${p.adres ? `<div>${esc(p.adres)}</div>` : ''}
       ${p.email ? `<div>${esc(p.email)}</div>` : ''}
@@ -3136,7 +3558,7 @@ function rapportSpeler(){
 function rapportPdf(){
   const p = rapportSpeler();
   if (!p) { alert('Kies eerst een schutter.'); return; }
-  printHtml(`Rapport ${p.name}`, rapportHTML(p));
+  printHtml(`Rapport ${p.name} · ${periodeTekst(statFilterWed())}`, rapportHTML(p));
 }
 function rapportMail(){
   const p = rapportSpeler();
@@ -3145,7 +3567,7 @@ function rapportMail(){
   const f = statFilterWed();
   const s = statsVoor(p.id, f);
   const onderwerp = `Resultaten ${p.name} – ${schut.naam || ''}`;
-  const tekst = `Beste ${p.name},\n\nHierbij je resultaten:\n- Wedstrijden gespeeld: ${s.gespeeld}\n- Totaal punten: ${fmt(s.totaal)}\n- Gemiddeld per wedstrijd: ${fmt2(s.gemiddelde)}\n- Percentage raak: ${s.pctRaak}%\n\nDe volledige samenvatting zit als PDF bij deze mail (voeg die zelf toe als bijlage).\n\nMet vriendelijke groet,\n${schut.naam || ''}`;
+  const tekst = `Beste ${p.name},\n\nHierbij je resultaten (${periodeTekst(f)}):\n- Wedstrijden gespeeld: ${s.gespeeld}\n- Totaal punten: ${fmt(s.totaal)}\n- Gemiddeld per wedstrijd: ${fmt2(s.gemiddelde)}\n- Percentage raak: ${s.pctRaak}%\n\nDe volledige samenvatting zit als PDF bij deze mail (voeg die zelf toe als bijlage).\n\nMet vriendelijke groet,\n${schut.naam || ''}`;
   window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(tekst)}`;
 }
 function renderStatistieken(){
@@ -3170,7 +3592,9 @@ function renderStatistieken(){
     <table><thead><tr><th>Wedstrijd</th><th>Datum</th><th>Schutters</th><th>Totaal punten</th><th>Gemiddeld per schutter</th></tr></thead><tbody>${wrijen}</tbody></table>` : '<div class="empty">Geen wedstrijden.</div>';
 
   renderStatVervolg(f);
+  renderOverzicht();
   vulPdfKeuzes();
+  tekenGrafieken(f);
   const rs = document.getElementById('rapSpeler');
   const vorigeSpeler = rs.value;
   rs.innerHTML = players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
@@ -3356,7 +3780,9 @@ async function syncPcUitsturen(force){
     wedstrijden: wedstrijden.map(w => ({
       naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
       deelnemers: (w.deelnemers || players.map(p => p.id)).map(id => 'pc-' + id),
-      vertrokken: (w.vertrokken || []).map(id => 'pc-' + id)
+      vertrokken: (w.vertrokken || []).map(id => 'pc-' + id),
+      gevalideerd: !!w.gevalideerd,
+      bomen: Array.isArray(w.bomen) ? w.bomen : []
     }))
   };
   const tekst = JSON.stringify(body);
@@ -3396,6 +3822,7 @@ function gAanmaken(clientId){
       gToken = resp.access_token;
       gVerloopt = Date.now() + (Number(resp.expires_in) || 3600) * 1000 - 60000;
       document.getElementById('gNu').disabled = false;
+      document.getElementById('gHerstel').disabled = false;
       gStatus('Verbonden met Google.');
       gBackupNu();
     }
@@ -3450,6 +3877,17 @@ async function gBackupNu(){
     gStatus('Back-up in Drive ✓ (' + new Date().toLocaleTimeString('nl-BE') + ')');
   } catch (e) { gStatus('Back-up mislukt: ' + e.message); }
 }
+// Na elke wijziging een back-up plannen, 5 minuten later (als je met Drive verbonden bent)
+let gBackupTimer = null;
+function planBackup(){
+  if (!localStorage.getItem('winbuck-gclient')) return;
+  clearTimeout(gBackupTimer);
+  gBackupTimer = setTimeout(() => { if (gGeldig()) gBackupNu(); }, 5 * 60 * 1000);
+}
+// Bij het sluiten van de pagina: als er nog een back-up gepland staat, direct proberen op te slaan
+window.addEventListener('pagehide', () => {
+  if (gBackupTimer && gGeldig()) { clearTimeout(gBackupTimer); gBackupTimer = null; gBackupNu(); }
+});
 // Automatisch: elke 6 uur, zolang de pagina open is
 function gAutoBackup(){
   if (!localStorage.getItem('winbuck-gclient')) return;
@@ -3466,22 +3904,270 @@ function gInit(){
 }
 document.getElementById('gVerbind') && document.getElementById('gVerbind').addEventListener('click', gVerbindKnop);
 document.getElementById('gNu') && document.getElementById('gNu').addEventListener('click', gBackupNu);
+document.getElementById('gHerstel') && document.getElementById('gHerstel').addEventListener('click', gHerstelLaatste);
 gInit();
 setInterval(gAutoBackup, 10 * 60 * 1000);
 
+// Herstel de nieuwste back-up uit de map op Drive (na bevestiging; de huidige gegevens worden vervangen)
+async function gHerstelLaatste(){
+  const map = localStorage.getItem('winbuck-gmap');
+  if (!map) { alert('Er is nog geen back-upmap op Drive. Maak eerst een back-up.'); return; }
+  if (!gGeldig()) { gStatus('Verbind eerst met Google, en klik daarna op herstellen.'); gVernieuw(); return; }
+  if (!confirm('De laatste back-up uit Drive laden? De gegevens op deze pc worden daardoor vervangen.')) return;
+  try {
+    gStatus('Back-up zoeken…');
+    const q = encodeURIComponent("'" + map + "' in parents and trashed=false");
+    const lijst = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime desc&pageSize=1&fields=files(id,name,createdTime)`, { headers: { Authorization: 'Bearer ' + gToken } });
+    if (!lijst.ok) throw new Error('zoeken mislukt (HTTP ' + lijst.status + ')');
+    const bestanden = (await lijst.json()).files || [];
+    if (!bestanden.length) { gStatus('Geen back-up gevonden in Drive.'); return; }
+    gStatus('Back-up laden: ' + bestanden[0].name);
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${bestanden[0].id}?alt=media`, { headers: { Authorization: 'Bearer ' + gToken } });
+    if (!r.ok) throw new Error('downloaden mislukt (HTTP ' + r.status + ')');
+    const d = await r.json();
+    if (!d || d.app !== 'windbuksschieten' || !Array.isArray(d.players) || !Array.isArray(d.wedstrijden)) throw new Error('dit bestand is geen back-up van deze app');
+    pts = { ...DEFAULTS, ...(d.pts || {}) };
+    if (d.schut) { schut = { ...SCHUT_DEFAULT, ...d.schut }; saveSchut(); }
+    players = d.players; wedstrijden = d.wedstrijden;
+    nextPlayerId = d.nextPlayerId || 1; nextWedId = d.nextWedId || 1; activeWed = d.activeWed || null;
+    if (Array.isArray(d.locaties) && d.locaties.length) bewaarLocaties(d.locaties);
+    savePts();
+    saveAll();
+    gStatus('Hersteld uit Drive. De pagina wordt opnieuw geladen…');
+    setTimeout(() => location.reload(), 800);
+  } catch (e) { gStatus('Herstellen mislukt: ' + e.message); }
+}
+
+/* ---------- overzichtskaart (kast) ---------- */
+function renderOverzichtKaart(){
+  const w = curW();
+  const box = document.getElementById('okSchutters');
+  const prev = document.getElementById('okPreview');
+  if (!box || !w) return;
+  const deel = wedPlayers(w);
+  const vorige = new Set([...box.querySelectorAll('input:checked')].map(i => Number(i.value)));
+  const nieuw = box.dataset.gevuld === '1';
+  box.innerHTML = deel.map(p => `<label class="meta"><input type="checkbox" value="${p.id}" ${!nieuw || vorige.has(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('') || '<div class="empty">Nog geen deelnemers.</div>';
+  box.dataset.gevuld = '1';
+  const nrs = Array.from({ length: maxRoundW(w) }, (_, i) => i + 1);
+  const gekozen = deel.filter(p => vorige.has(p.id) || !nieuw);
+  prev.innerHTML = gekozen.length ? `
+    <table><thead><tr><th>Volgnr</th><th>Naam</th>${nrs.map(n => `<th>Ronde ${n}</th>`).join('')}<th>Totaal</th></tr></thead><tbody>
+    ${gekozen.map((p, i) => { const e = getE(w, p.id); return `<tr><td>${i + 1}</td><td style="text-align:left">${esc(p.name)}</td>${nrs.map(n => { const c = e.shots.some(s => s.round === n) ? roundPts(e, n) : null; return `<td>${c === null ? '–' : fmt(c)}</td>`; }).join('')}<td class="tot">${fmt(totalE(e))}</td></tr>`; }).join('')}
+    </tbody></table>` : '<div class="empty">Kies minstens één schutter.</div>';
+}
+async function okDocument(){
+  const { jsPDF } = window.jspdf || {};
+  if (!jsPDF) throw new Error('pdf-bibliotheek niet geladen');
+  const w = curW();
+  const sel = [...document.querySelectorAll('#okSchutters input:checked')].map(i => Number(i.value));
+  const nrs = Array.from({ length: maxRoundW(w) }, (_, i) => i + 1);
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  const groen = [46, 94, 62];
+  if ((window.schutLogoZ || schut.logo)) { try { doc.addImage((window.schutLogoZ || schut.logo), (window.schutLogoZ || schut.logo).startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', 12, 8, 26, 26); } catch (e) {} }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...groen);
+  doc.text(schut.naam || 'Schutterij', 44, 16);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(60);
+  doc.text(`Overzicht puntentelling · ${datumNL(w.datum)}`, 44, 23);
+  const rijen = wedPlayers(w).filter(p => sel.includes(p.id)).map((p, i) => {
+    const e = getE(w, p.id);
+    return [i + 1, p.name, ...nrs.map(n => e.shots.some(s => s.round === n) ? fmt(roundPts(e, n)) : '–'), fmt(totalE(e))];
+  });
+  doc.autoTable({ startY: 40, head: [['Volgnr', 'Naam', ...nrs.map(n => 'Ronde ' + n), 'Totaal']], body: rijen,
+    theme: 'grid', styles: { fontSize: 10 }, headStyles: { fillColor: groen, textColor: 255 }, margin: { left: 12, right: 12 } });
+  return { doc, naam: 'overzichtkaart-' + w.datum + '.pdf' };
+}
+document.getElementById('okPdf') && document.getElementById('okPdf').addEventListener('click', async () => {
+  try { const { doc, naam } = await okDocument(); doc.save(naam); }
+  catch (e) { alert('De PDF kon niet worden gemaakt. Controleer je internetverbinding.'); }
+});
+document.getElementById('okWa') && document.getElementById('okWa').addEventListener('click', async () => {
+  try {
+    const { doc, naam } = await okDocument();
+    const bestand = new File([doc.output('blob')], naam, { type: 'application/pdf' });
+    const tekst = 'Overzicht puntentelling ' + (schut.naam || '');
+    if (navigator.canShare && navigator.canShare({ files: [bestand] })) { await navigator.share({ files: [bestand], title: tekst, text: tekst }); return; }
+    doc.save(naam);
+    window.open('https://wa.me/?text=' + encodeURIComponent(tekst + ' – de PDF is gedownload; voeg hem toe aan dit bericht.'), '_blank');
+  } catch (e) { if (e && e.name !== 'AbortError') alert('WhatsApp lukt niet. Sla de PDF op en voeg hem zelf toe.'); }
+});
+
+/* ---------- kaarten als PDF (kast-overzicht en korpskaart) ---------- */
+function kpW(){
+  const id = Number((document.getElementById('kpWed') || {}).value);
+  return wedstrijden.find(x => x.id === id) || curWed();
+}
+function kpVullen(){
+  const wk = document.getElementById('kpWed');
+  if (wk) {
+    const vorige = wk.value;
+    wk.innerHTML = wedstrijden.map(x => `<option value="${x.id}">${esc(x.naam)} · ${esc(x.locatie || 'Kast')} (${esc(datumNL(x.datum))})</option>`).join('');
+    wk.value = vorige && wedstrijden.find(x => String(x.id) === vorige) ? vorige : String(curWed().id);
+  }
+  const w = kpW();
+  if (!w) return;
+  document.getElementById('kpSoort').value = isBuiten(w) ? 'korps' : 'kast';
+  document.getElementById('kpSoortTekst').textContent = isBuiten(w) ? 'Korpskaart (buiten)' : 'Schutterskaart (kast)';
+  const lok = document.getElementById('kpLocatie') || document.createElement('select');
+  const opties = isBuiten(w) ? bomenVan(w).filter(b => b.actief).map(b => b.naam) : [w.locatie || 'Kast'];
+  const vorige = lok.value;
+  lok.innerHTML = opties.map(o => `<option>${esc(o)}</option>`).join('');
+  if (opties.includes(vorige)) lok.value = vorige;
+  const rs = document.getElementById('kpRonde');
+  const vorigeR = rs.value;
+  rs.innerHTML = Array.from({ length: maxRoundW(w) }, (_, i) => `<option value="${i + 1}">Ronde ${i + 1}</option>`).join('');
+  if (vorigeR) rs.value = vorigeR;
+  const box = document.getElementById('kpSchutters');
+  const gekozen = new Set([...box.querySelectorAll('input:checked')].map(i => Number(i.value)));
+  const eerste = box.dataset.gevuld !== '1';
+  box.innerHTML = wedPlayers(w).map(p => `<label class="meta"><input type="checkbox" value="${p.id}" ${eerste || gekozen.has(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('') || '<div class="empty">Nog geen deelnemers.</div>';
+  box.dataset.gevuld = '1';
+  kpToonRonde();
+}
+function kpToonRonde(){
+  const soort = document.getElementById('kpSoort').value;
+  document.getElementById('kpRondeWrap').hidden = true;
+}
+document.getElementById('kpWed') && document.getElementById('kpWed').addEventListener('change', kpVullen);
+// Koptekst van een kaart (vereniging, soort, datum, logo rechts)
+function kaartKop(doc, w, soort){
+  const logo = window.schutLogoZ || schut.logo;
+  if (logo) { try { doc.addImage(logo, logo.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', 252, 6, 34, 34); } catch (e) {} }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(0);
+  doc.text('Vereniging: ' + (schut.naam || 'Schutterij'), 12, 16);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+  doc.text((soort === 'kast' ? 'Schutterskaart' : 'Korpskaart') + ' · ' + datumNL(w.datum), 12, 24);
+}
+// De tabel van een kaart (korpskaart of schutterskaart) op het huidige blad
+function kaartTabel(doc, w, soort, spelers){
+  const nrs = Array.from({ length: maxRoundW(w) }, (_, i) => i + 1);
+  const didParse = data => {
+    if (data.section === 'body' && data.cell.raw === 'P') { data.cell.styles.textColor = [31, 111, 178]; data.cell.styles.fontStyle = 'bolditalic'; }
+    if (data.section === 'body' && data.cell.raw === 'X') { data.cell.styles.textColor = [184, 65, 46]; data.cell.styles.fontStyle = 'bolditalic'; }
+  };
+  let head, body, font = 8, groepKols = new Set(), totaalRij = null;
+  if (soort === 'korps') {
+    const N = Math.max(1, ...spelers.map(p => getE(w, p.id).shots.length));
+    const nR = nrs.length;
+    const s0 = 2 + nR;
+    head = [
+      [{ content: 'Volgnr', rowSpan: 2 }, { content: 'Naam', rowSpan: 2 },
+        { content: 'Punten per ronde', colSpan: nR, styles: { halign: 'center' } },
+        { content: 'Kavelschoten', colSpan: N, styles: { halign: 'center' } },
+        { content: 'Totaal', rowSpan: 2 }],
+      [...nrs.map(n => 'R' + n), ...Array.from({ length: N }, (_, i) => String(i + 1))]
+    ];
+    const rijen = spelers.map(p => { const e = getE(w, p.id); return { p, e, s: e.shots.slice().sort((a, b) => a.round - b.round) }; });
+    body = rijen.map((r, i) => [i + 1, r.p.name, ...nrs.map(n => r.e.shots.some(x => x.round === n) ? fmt(roundPts(r.e, n)) : '–'),
+      ...Array.from({ length: N }, (_, j) => r.s[j] ? (r.s[j].hit ? 'P' : 'X') : ''), fmt(totalE(r.e))]);
+    totaalRij = ['', 'Totaal', ...nrs.map(n => fmt(rijen.reduce((t, r) => t + (r.e.shots.some(x => x.round === n) ? roundPts(r.e, n) : 0), 0))),
+      ...Array.from({ length: N }, (_, j) => String(rijen.filter(r => r.s[j] && r.s[j].hit).length)),
+      fmt(rijen.reduce((t, r) => t + totalE(r.e), 0))];
+    for (let k = 0; k < N; k += 3) groepKols.add(s0 + k);
+    font = N > 24 ? 6 : 8;
+  } else {
+    const perRonde = nrs.map(n => Math.max(1, ...spelers.map(p => getE(w, p.id).shots.filter(s => s.round === n).length)));
+    const kolommen = perRonde.reduce((t, k) => t + k + 1, 0) + 3;
+    font = kolommen > 26 ? 6 : 8;
+    head = [
+      [{ content: 'Volgnr', rowSpan: 2 }, { content: 'Naam', rowSpan: 2 },
+        ...nrs.map((n, i) => ({ content: 'Ronde ' + n, colSpan: perRonde[i] + 1, styles: { halign: 'center' } })),
+        { content: 'Totaal', rowSpan: 2 }],
+      nrs.flatMap((n, i) => [...Array.from({ length: perRonde[i] }, (_, j) => String(j + 1)), 'Pt'])
+    ];
+    body = spelers.map((p, i) => {
+      const e = getE(w, p.id);
+      return [i + 1, p.name, ...nrs.flatMap((n, ri) => {
+        const sh = e.shots.filter(s => s.round === n);
+        const cellen = Array.from({ length: perRonde[ri] }, (_, j) => sh[j] ? (sh[j].hit ? 'P' : 'X') : '');
+        return [...cellen, sh.length ? fmt(roundPts(e, n)) : '–'];
+      }), fmt(totalE(e))];
+    });
+    const alle = spelers.map(p => getE(w, p.id));
+    totaalRij = ['', 'Totaal', ...nrs.flatMap((n, ri) => {
+      const cellen = Array.from({ length: perRonde[ri] }, (_, j) => String(alle.filter(e => { const sh = e.shots.filter(s => s.round === n); return sh[j] && sh[j].hit; }).length));
+      return [...cellen, fmt(alle.reduce((t, e) => t + roundPts(e, n), 0))];
+    }), fmt(alle.reduce((t, e) => t + totalE(e), 0))];
+    let c = 2;
+    perRonde.forEach(k => { groepKols.add(c); for (let j = 0; j < k; j += 3) groepKols.add(c + j); c += k + 1; });
+  }
+  const alleRijen = totaalRij ? [...body, totaalRij] : body;
+  const laatste = alleRijen.length - 1;
+  doc.autoTable({
+    startY: 32, head, body: alleRijen, theme: 'grid',
+    styles: { fontSize: font, halign: 'center', cellPadding: 1.2, lineColor: [0, 0, 0], lineWidth: 0.1, textColor: [0, 0, 0] },
+    headStyles: { fillColor: [240, 244, 240], textColor: [0, 0, 0], fontStyle: 'bold' },
+    columnStyles: { 1: { halign: 'left', cellWidth: 45 } },
+    margin: { left: 12, right: 12 },
+    didParseCell: data => {
+      didParse(data);
+      if (data.section === 'body' && data.row.index === laatste && totaalRij) data.cell.styles.fontStyle = 'bold';
+    },
+    didDrawCell: data => {
+      if (groepKols.has(data.column.index)) {
+        doc.setLineWidth(0.7);
+        doc.line(data.cell.x, data.cell.y, data.cell.x, data.cell.y + data.cell.height);
+        doc.setLineWidth(0.1);
+      }
+    }
+  });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(0);
+  doc.text('Handtekening optekenaar: ______________________________', 12, doc.lastAutoTable.finalY + 14);
+}
+async function kpDocument(){
+  const { jsPDF } = window.jspdf || {};
+  if (!jsPDF) throw new Error('pdf-bibliotheek niet geladen');
+  const w = kpW();
+  const soort = document.getElementById('kpSoort').value;
+  const sel = [...document.querySelectorAll('#kpSchutters input:checked')].map(i => Number(i.value));
+  const spelers = wedPlayers(w).filter(p => sel.includes(p.id));
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  kaartKop(doc, w, soort);
+  kaartTabel(doc, w, soort, spelers);
+  const naam = (soort === 'kast' ? 'schutterskaart' : 'korpskaart') + '-' + w.datum + '.pdf';
+  return { doc, naam };
+}
+document.getElementById('kpSoort') && document.getElementById('kpSoort').addEventListener('change', kpToonRonde);
+document.getElementById('kpAlles').addEventListener('click', () => document.querySelectorAll('#kpSchutters input').forEach(i => i.checked = true));
+document.getElementById('kpGeen').addEventListener('click', () => document.querySelectorAll('#kpSchutters input').forEach(i => i.checked = false));
+document.getElementById('kpPdf') && document.getElementById('kpPdf').addEventListener('click', async () => {
+  try { const { doc, naam } = await kpDocument(); doc.save(naam); }
+  catch (e) { alert('De PDF kon niet worden gemaakt. Controleer je internetverbinding.'); }
+});
+document.getElementById('kpWa') && document.getElementById('kpWa').addEventListener('click', async () => {
+  try {
+    const { doc, naam } = await kpDocument();
+    const bestand = new File([doc.output('blob')], naam, { type: 'application/pdf' });
+    const tekst = 'Kaart ' + (schut.naam || '');
+    if (navigator.canShare && navigator.canShare({ files: [bestand] })) { await navigator.share({ files: [bestand], title: tekst, text: tekst }); return; }
+    doc.save(naam);
+    window.open('https://wa.me/?text=' + encodeURIComponent(tekst + ' – de PDF is gedownload; voeg hem toe aan dit bericht.'), '_blank');
+  } catch (e) { if (e && e.name !== 'AbortError') alert('WhatsApp lukt niet. Sla de PDF op en voeg hem zelf toe.'); }
+});
+
 /* ---------- navigatie ---------- */
-const VIEWS = ['punten', 'overzicht', 'kaart', 'statistieken', 'instellingen', 'scorebord'];
+const VIEWS = ['punten', 'overzicht', 'kaart', 'statistieken', 'wedstrijden', 'instellingen', 'scorebord'];
 const isSbWindow = location.hash === '#scorebord';
+let instOntgrendeld = false;
 function showView(){
   const h = location.hash.replace('#', '');
   const name = VIEWS.includes(h) ? h : 'punten';
+  if (name !== 'instellingen') instOntgrendeld = false;
+  if (name === 'instellingen' && !instOntgrendeld && localStorage.getItem('winbuck-ww')) {
+    controleerWw('Instellingen te openen').then(ok => {
+      if (ok) { instOntgrendeld = true; showView(); }
+      else { location.hash = '#punten'; }
+    });
+    return;
+  }
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.dataset.view === name));
   document.body.classList.toggle('sb', name === 'scorebord');
-  if (name === 'instellingen') renderInstellingen();
+  if (name === 'wedstrijden') { renderWedBeheer(); }
+  else if (name === 'instellingen') renderInstellingen();
   else if (name === 'overzicht') renderOverzicht();
   else if (name === 'scorebord') { applyTheme(); renderScorebord(); }
-  else if (name === 'kaart') { renderKaartView(); toonKorpskaart(); }
+  else if (name === 'kaart') { renderKaartView(); toonKorpskaart(); renderOverzichtKaart(); kpVullen(); }
   else if (name === 'statistieken') renderStatistieken();
   else renderPunten();
   window.scrollTo(0, 0);
@@ -3721,10 +4407,11 @@ document.getElementById('addBtn').addEventListener('click', addPlayer);
 document.getElementById('naam').addEventListener('keydown', e => { if (e.key === 'Enter') addPlayer(); });
 document.getElementById('saveBtn').addEventListener('click', () => { saveInstellingen(); renderPunten(); });
 document.getElementById('wedSelect').addEventListener('change', e => selectWed(e.target.value));
-document.getElementById('deelBtn').addEventListener('click', () => openDeelnemers(curWed().id));
+document.getElementById('bomenKnop').addEventListener('click', openBomen);
+document.getElementById('bomenAnnuleer').addEventListener('click', () => { document.getElementById('bomenModal').hidden = true; });
+document.getElementById('bomenOpslaan').addEventListener('click', slaBomenOp);
 document.getElementById('rondeInstBtn').addEventListener('click', rondeInstellen);
 document.getElementById('nieuweRondeBtn').addEventListener('click', nieuweRonde);
-document.getElementById('validateWedBtn').addEventListener('click', validateWed);
 document.getElementById('heropenWedBtn').addEventListener('click', heropenWed);
 document.getElementById('resetWedBtn').addEventListener('click', resetWed);
 document.getElementById('xlsxBtn').addEventListener('click', exportTotaal);
@@ -3761,7 +4448,7 @@ window.addEventListener('resize', () => { if (isSbWindow) renderScorebord(); });
 document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('wwBtn').addEventListener('click', wwInstellen);
 document.getElementById('wwDelBtn').addEventListener('click', wwVerwijderen);
-document.getElementById('locToevoegen').addEventListener('click', voegLocatieToe);
+document.getElementById('wwHerstelBtn').addEventListener('click', wwNieuweHerstelcode);
 document.getElementById('backupExpBtn').addEventListener('click', exportBackup);
 document.getElementById('backupImpIn').addEventListener('change', e => importBackupFile(e.target));
 // Als de app in een tweede venster of tabblad wijzigt, laadt dit venster de nieuwe gegevens,
@@ -3780,6 +4467,7 @@ window.addEventListener('scroll', () => {
 
 loadAll();
 normaliseerData();
+bereidZwartLogoVoor();
 if (!isSbWindow) saveAll();
 renderHeaderLogo();
 // Het scorebord ververst zich ook zelf, voor browsers die geen storage-event sturen
