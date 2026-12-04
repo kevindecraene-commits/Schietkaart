@@ -776,6 +776,7 @@ function normaliseerData(){
   wedstrijden.forEach(w => {
     if (!w.entries || typeof w.entries !== 'object') w.entries = {};
     if (!w.rondes || typeof w.rondes !== 'object') w.rondes = {};
+    Object.keys(w.rondes).forEach(k => { const r = w.rondes[k]; if (!r || typeof r !== 'object') delete w.rondes[k]; });
     if (!Array.isArray(w.vertrokken)) w.vertrokken = [];
     if (w.deelnemers !== undefined && !Array.isArray(w.deelnemers)) w.deelnemers = [];
     Object.keys(w.entries).forEach(pid => {
@@ -2280,10 +2281,10 @@ function renderBackupInfo(){
 }
 function rondeLabel(w, n){
   const r = (w.rondes || {})[n];
-  return r ? `${r.groot}G · ${r.klein}K` : '–';
+  return (r && typeof r === 'object') ? `${r.groot || 0}G · ${r.klein || 0}K` : '–';
 }
 function maxTotalen(w){
-  const rs = Object.values(w.rondes || {});
+  const rs = Object.values(w.rondes || {}).filter(r => r && typeof r === 'object');
   const g = rs.reduce((t, r) => t + (r.groot || 0), 0);
   const k = rs.reduce((t, r) => t + (r.klein || 0), 0);
   return { g, k, t: g + k };
@@ -3289,7 +3290,8 @@ function syncIpadBinnenhalen(d){
     // een wedstrijd die op de pc is verwijderd, wordt niet opnieuw aangemaakt
     if (!w) { stat.geen++; return; }
     stat.wed++;
-    w.rondes = { ...(w.rondes || {}), ...(iw.rondes || {}) };
+    const geldig = Object.fromEntries(Object.entries(iw.rondes || {}).filter(([k, v]) => v && typeof v === 'object'));
+    w.rondes = { ...(w.rondes || {}), ...geldig };
     if (iw.locatie) w.locatie = iw.locatie;
     const ids = arr(iw.deelnemers).map(k => sleutel[k]).filter(Boolean);
     w.deelnemers = [...new Set([...(w.deelnemers || []), ...ids])];
