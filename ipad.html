@@ -239,7 +239,7 @@ function verwerkPcBestand(e){
     });
     const pcActief = data.wedstrijden.find(x => x.id === data.activeWed);
     if (pcActief) {
-      const w = st.wedstrijden.find(x => x.naam === pcActief.naam && x.datum === pcActief.datum);
+      const w = st.wedstrijden.find(x => x.uid && x.uid === pcActief.uid);
       if (w) { st.actief = w.id; st.nr = pcActief.round || 1; }
     }
     if (!st.actief && st.wedstrijden.length) st.actief = st.wedstrijden[st.wedstrijden.length - 1].id;
@@ -376,14 +376,15 @@ async function haalPcOp(){
     const pcSleutels = new Set((d.roster || []).map(p => p.key));
     st.roster = st.roster.filter(r => !String(r.key).startsWith('pc-') || pcSleutels.has(r.key));
     // wedstrijden die op de pc verwijderd zijn, verdwijnen ook hier
-    const bestaand = new Set((d.wedstrijden || []).map(x => x.naam + '|' + x.datum));
-    st.wedstrijden = st.wedstrijden.filter(w => bestaand.has(w.naam + '|' + w.datum));
+    const bestaandUid = new Set((d.wedstrijden || []).map(x => x.uid).filter(Boolean));
+    // wedstrijden zonder code (oud) of die op de pc niet meer bestaan, verdwijnen; koppeling loopt via de code
+    st.wedstrijden = st.wedstrijden.filter(w => w.uid && bestaandUid.has(w.uid));
     if (!st.wedstrijden.find(w => w.id === st.actief)) st.actief = st.wedstrijden.length ? st.wedstrijden[0].id : null;
     arr(d.wedstrijden).forEach(pw => {
       if (!pw || !pw.naam) return;
-      let w = st.wedstrijden.find(x => x.naam === pw.naam && x.datum === pw.datum);
+      let w = pw.uid ? st.wedstrijden.find(x => x.uid === pw.uid) : null;
       if (!w) {
-        w = { id: st.teller++, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: arr(pw.deelnemers), vertrokken: arr(pw.vertrokken), gevalideerd: !!pw.gevalideerd, blad: {} };
+        w = { id: st.teller++, uid: pw.uid, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: arr(pw.deelnemers), vertrokken: arr(pw.vertrokken), gevalideerd: !!pw.gevalideerd, blad: {} };
         st.wedstrijden.push(w);
       } else {
         w.locatie = pw.locatie || w.locatie;

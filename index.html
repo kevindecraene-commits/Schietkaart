@@ -828,8 +828,9 @@ function vandaag(){
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
 }
+function wedUid(){ return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function nieuweWedstrijd(naam, datum){
-  return { id: nextWedId++, naam, datum, gevalideerd: false, rondes: {}, entries: {} };
+  return { id: nextWedId++, uid: wedUid(), naam, datum, gevalideerd: false, rondes: {}, entries: {} };
 }
 function loadAll(){
   try {
@@ -890,7 +891,9 @@ function normaliseerData(){
   if (!Array.isArray(wedstrijden)) wedstrijden = [];
   players.forEach(p => { p.name = String(p.name || ''); });
   wedstrijden = wedstrijden.filter(w => w && typeof w === 'object');
+  let uidNieuw = false;
   wedstrijden.forEach(w => {
+    if (!w.uid) { w.uid = wedUid(); uidNieuw = true; }
     if (!w.entries || typeof w.entries !== 'object') w.entries = {};
     if (!w.rondes || typeof w.rondes !== 'object') w.rondes = {};
     Object.keys(w.rondes).forEach(k => { const r = w.rondes[k]; if (!r || typeof r !== 'object') delete w.rondes[k]; });
@@ -904,6 +907,7 @@ function normaliseerData(){
       if (!e.round) e.round = 1;
     });
   });
+  if (uidNieuw) { try { localStorage.setItem(DATA_KEY, JSON.stringify({ players, wedstrijden, nextPlayerId, nextWedId, activeWed, announce, openPlayer, schietPid, lastShot })); } catch (e) {} }
 }
 function saveAll(){
   planBackup();
@@ -3778,7 +3782,7 @@ async function syncPcUitsturen(force){
     locaties: getLocaties(),
     roster: players.map(p => ({ key: 'pc-' + p.id, naam: p.name, foto: p.foto || null })),
     wedstrijden: wedstrijden.map(w => ({
-      naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
+      uid: w.uid, naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
       deelnemers: (w.deelnemers || players.map(p => p.id)).map(id => 'pc-' + id),
       vertrokken: (w.vertrokken || []).map(id => 'pc-' + id),
       gevalideerd: !!w.gevalideerd,
