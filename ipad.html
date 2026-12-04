@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Schietkaart">
+<title>Schietkaart iPad</title>
+<style>
+:root{--bg:#e9e6dd;--paper:#fffdf6;--ink:#1d1d1d;--muted:#6b6b6b;--border:#3a3a3a;--accent:#2e5e3e;--p:#1f6fb2;--x:#c0392b;}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+header{background:#fff;border-bottom:1px solid #d6d1c4;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto}
+h1{font-size:.95rem;color:var(--accent);margin:0}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+select{padding:7px 8px;font-size:.95rem;border:1px solid #cfc9b8;border-radius:8px;background:#fff;max-width:220px}
+button{font:inherit;cursor:pointer;border:none;border-radius:8px;padding:9px 13px;color:#fff;background:var(--accent);touch-action:manipulation}
+button.ghost{background:#fff;color:var(--muted);border:1px solid #cfc9b8}
+button.stap{padding:6px 12px;font-size:1.05rem;background:#fff;color:var(--ink);border:1px solid #cfc9b8}
+button:disabled{opacity:.4}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:700;border:1px solid #cfc9b8;color:var(--muted);background:#fff}
+.draai{display:none;background:#fff3c4;border-bottom:1px solid #e6d58a;padding:6px 10px;font-size:.85rem;text-align:center;flex:0 0 auto}
+@media (orientation: portrait){ .draai{display:block} }
+@media (orientation: landscape){
+  header{display:none}
+  #kopKnop{display:block}
+  body.toonKop header{display:flex;position:fixed;top:0;left:0;right:0;z-index:55;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+  body.toonKop .blad{padding-top:52px}
+  .blad{height:100vh;height:100dvh;border-top:none;padding:4px 6px}
+  table.korps{font-size:clamp(.7rem,1.9vh,1.05rem)}
+  .cel{height:clamp(30px,8.5vh,60px)}
+}
+.geen{padding:24px;color:var(--muted);font-size:1rem;line-height:1.5}
+#kopKnop{display:none;position:fixed;top:6px;right:6px;z-index:60;opacity:.55;padding:4px 10px;font-size:1rem}
+
+.blad{flex:1 1 auto;min-height:0;background:var(--paper);border-top:2px solid var(--border);overflow:hidden;padding:8px 12px;display:flex;flex-direction:column}
+#tabelWrap{flex:1 1 auto;min-height:0;overflow:auto}
+.kop{font-family:Georgia,"Times New Roman",serif;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;padding:0 4px 6px;border-bottom:2px solid var(--border);margin-bottom:6px}
+.kop .ver{font-weight:700;font-size:.95rem}
+.kop .titel{font-style:italic;font-size:1.05rem}
+table.korps{border-collapse:collapse;width:100%;font-family:Georgia,"Times New Roman",serif;font-size:clamp(.8rem,1.6vw,1.05rem);margin-top:4px}
+table.korps td.cel-cel{padding:0}
+table.korps th,table.korps td{border:1px solid var(--border);padding:0;text-align:center;vertical-align:middle;font-family:Georgia,"Times New Roman",serif}
+table.korps th{font-weight:700;font-size:.8em;background:#fff;height:28px}
+table.korps td.naam{text-align:left;padding:0;min-width:200px}
+table.korps td.naam button{width:100%;text-align:left;background:transparent;color:var(--ink);padding:6px 8px;font-family:system-ui,-apple-system,sans-serif;font-size:1em;border-radius:0}
+table.korps td.naam button.leeg{color:var(--muted);font-style:italic}
+table.korps td.volg{width:34px;font-weight:700}
+table.korps td.tot{font-weight:700;min-width:44px}
+table.korps .groep{border-left:4px solid var(--border)}
+table.korps tr.vast td{background:#efece2}
+tr.gestopt td{background:#f3f3f3;color:#888}
+tr.gestopt td.naam button{color:#888}
+.cel{width:100%;height:clamp(34px,6.2vh,56px);border:0;background:transparent;font-family:Georgia,serif;font-size:1.3em;font-style:italic;font-weight:700;color:#222;padding:0}
+.cel.p{color:var(--p)}
+.cel.x{color:var(--x)}
+.cel:disabled{opacity:1}
+.vinkje{font-size:.95rem;padding:3px 7px;background:#fff;color:var(--accent);border:1px solid #cfc9b8}
+.toevoegen{margin-top:6px;flex:0 0 auto}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mbox{background:#fff;border-radius:16px;padding:18px;width:min(460px,94vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.mbox h2{font-size:1.1rem;margin:0 0 10px;color:var(--accent)}
+.rij{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee;font-weight:700}
+.rij input{width:90px;padding:10px;font-size:1.3rem;text-align:center;border:1px solid #cfc9b8;border-radius:10px}
+.rij .knoppen{display:flex;gap:8px;align-items:center}
+.acties{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.lijst{overflow:auto;flex:1;border:1px solid #eee;border-radius:10px;margin:8px 0}
+.lijst button{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:none;border-bottom:1px solid #eee;border-radius:0;padding:12px}
+.lijst button:hover{background:#f4f1ea}
+input.zoek{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;border-radius:10px}
+input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;border-radius:10px;margin-top:6px}
+.klein{font-size:.85rem;color:var(--muted);margin-top:6px}
+.banner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--accent);color:#fff;border-radius:14px;padding:12px 20px;font-size:1.1rem;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:45;max-width:92vw;text-align:center}
+.banner b{font-size:1.3rem}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="kop">Schietkaart</h1>
+  <div class="bar">
+    <span class="badge" id="syncStatus">Lokaal</span>
+    <select id="wedSelect" aria-label="Wedstrijd"></select>
+    <button class="stap" id="rVorige">◀</button>
+    <span class="badge" id="rondeBadge"></span>
+    <button class="stap" id="rVolgende">▶</button>
+    <button class="ghost" id="buksKnop">🎯 Buks</button>
+    <button class="ghost" id="rNieuw">+ Nieuwe ronde</button>
+    <button class="ghost" id="schermKnop" title="Volledig scherm">⛶ Volledig scherm</button>
+    <button class="ghost" id="koppelKnop" title="Koppelingen">⚙ Koppelingen</button>
+    <button class="ghost" id="locKnop" title="Locatie van deze iPad">📍 Locatie</button>
+    <button class="ghost" id="ophaalKnop" title="Alles nu ophalen van de pc">⟳ Ophalen</button>
+    <button class="ghost" id="laadKnop">📂 Van pc</button>
+    <input type="file" id="laadIn" accept=".json,application/json" hidden>
+<input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
+  </div>
+</header>
+<div class="draai">Draai de iPad liggend voor het blad.</div>
+<button id="kopKnop" class="ghost" title="Knoppen tonen">☰</button>
+
+<section class="blad" id="blad">
+  <div class="kop">
+    <div class="ver" id="verTekst"></div>
+    <div class="titel" id="titelTekst"></div>
+  </div>
+  <div id="tabelWrap"></div>
+  <div class="toevoegen"><button class="ghost" id="schutterKnop">+ Schutter kiezen</button></div>
+<div class="banner" id="volgendeBanner" hidden></div>
+
+<div class="modal" id="koppelModal" hidden>
+  <div class="mbox">
+    <h2>Koppelingen met de pc</h2>
+    <div id="kopSlot"></div>
+    <div id="kopInhoud" hidden>
+      <div class="klein">De iPad stuurt zijn gegevens naar de online opslag (Firebase). De pc-app leest ze daar uit.</div>
+      <input type="text" class="tekst" id="kopAdres" placeholder="https://jouw-project-default-rtdb.europe-west1.firebasedatabase.app">
+      <div class="acties" style="justify-content:space-between">
+        <button class="ghost" id="kopTest">Test verbinding</button>
+        <span id="kopStatus" class="klein" style="flex:1;margin:0 10px"></span>
+      </div>
+      <div class="acties">
+        <button class="ghost" id="kopWwWijzig">Wachtwoord wijzigen</button>
+        <button id="kopOpslaan">✓ Opslaan</button>
+      </div>
+    </div>
+    <div class="acties"><button class="ghost" id="kopSluit">Sluiten</button></div>
+  </div>
+</div>
+</section>
+<div class="geen" id="geenWed" hidden></div>
+
+<!-- aantal buks -->
+<div class="modal" id="buksModal" hidden>
+  <div class="mbox">
+    <h2 id="bmTitel">Aantal buks</h2>
+    <div class="rij"><span>Grote buks</span>
+      <div class="knoppen"><button class="stap" id="bgMin">−</button><input type="number" id="bgVal" min="0" max="60" inputmode="numeric"><button class="stap" id="bgPlus">+</button></div>
+    </div>
+    <div class="rij"><span>Kleine buks</span>
+      <div class="knoppen"><button class="stap" id="bkMin">−</button><input type="number" id="bkVal" min="0" max="60" inputmode="numeric"><button class="stap" id="bkPlus">+</button></div>
+    </div>
+    <div class="acties">
+      <button class="ghost" id="bmAnnuleer">Annuleren</button>
+      <button id="bmOk">✓ Bevestigen</button>
+    </div>
+  </div>
+</div>
+
+<!-- schutter kiezen -->
+<div class="modal" id="schutterModal" hidden>
+  <div class="mbox">
+    <h2>Schutter kiezen</h2>
+    <input type="text" class="zoek" id="zoekVeld" placeholder="Zoek op naam" autocomplete="off">
+    <div class="lijst" id="schutterLijst"></div>
+    <div class="klein">Staat iemand er niet tussen? Voeg hem dan hieronder toe.</div>
+    <input type="text" class="tekst" id="nieuwNaam" placeholder="Naam van een nieuwe schutter">
+    <div class="acties">
+      <button class="ghost" id="smSluit">Sluiten</button>
+      <button class="ghost" id="smFoto">📷 Foto</button>
+      <button id="smNieuw">+ Toevoegen</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="locModal" hidden>
+  <div class="mbox">
+    <h2>Locatie van deze iPad</h2>
+    <div class="klein">Kies de boom of kast waar deze iPad staat. Je ziet dan alleen de wedstrijden van die locatie.</div>
+    <select class="tekst" id="locKeuze"></select>
+    <div class="acties">
+      <button class="ghost" id="locAnnuleer">Annuleren</button>
+      <button id="locOpslaan">✓ Opslaan</button>
+    </div>
+  </div>
+</div>
+<script>
+// Firebase-adres: later invullen, dan komen de wijzigingen automatisch van en naar de pc.
+// Databaseadres van Schietkaart Rotem (Firebase Realtime Database, Europe-west1)
+let FIREBASE_URL = localStorage.getItem('schietkaart-firebase-v2') || 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m';
+
+const KEY = 'schietkaart-ipad-v5';
+let st = laad() || { ver: '', roster: [], wedstrijden: [], actief: null, nr: 1, teller: 1, bijgewerkt: 0 };
+let bmNieuw = false;
+let pendingFoto = null; // foto die bij de nieuwe schutter hoort
+let schutterRijKey = null; // rij waarvoor de schutterkeuze geopend is (null = nieuwe rij)
+
+function laad(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+function bewaar(){
+  st.bijgewerkt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+  stuurNaarFirebase();
+  render();
+}
+function datumNL(iso){ const [y, m, d] = String(iso || '').split('-'); return (y && m && d) ? `${d}-${m}-${y}` : (iso || ''); }
+function vandaag(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nieuweKey(){ return 'ipad-' + (st.teller++); }
+function curW(){ return st.wedstrijden.find(w => w.id === st.actief) || null; }
+function maxVoor(w, nr){ return (w.rondes || {})[nr] || { groot: 0, klein: 0 }; }
+function rijData(w, nr, key){
+  w.blad = w.blad || {};
+  w.blad[nr] = w.blad[nr] || {};
+  w.blad[nr][key] = w.blad[nr][key] || { groot: [], klein: [], validated: false };
+  return w.blad[nr][key];
+}
+function naamVan(key){ const r = st.roster.find(x => x.key === key); return r ? r.naam : '(onbekend)'; }
+
+/* ---------- wedstrijd van de pc laden ---------- */
+function verwerkPcBestand(e){
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then(tekst => {
+    let d;
+    try { d = JSON.parse(tekst); } catch (err) { alert('Dit bestand is geen geldige back-up.'); return; }
+    const data = d.data || d;
+    if (!Array.isArray(data.players) || !Array.isArray(data.wedstrijden)) { alert('Dit bestand bevat geen wedstrijden.'); return; }
+    st.ver = (data.schut && data.schut.naam) || st.ver;
+    st.locaties = Array.isArray(data.locaties) && data.locaties.length ? data.locaties : (st.locaties || ["Kast"]);
+    // schutters: samenvoegen op naam
+    const sleutel = {};
+    data.players.forEach(p => {
+      const naam = String(p.name).trim();
+      let r = st.roster.find(x => x.naam.toLowerCase() === naam.toLowerCase());
+      if (!r) { r = { key: 'pc-' + p.id, naam }; st.roster.push(r); }
+      sleutel[p.id] = r.key;
+    });
+    // wedstrijden: aanmaken of bijwerken op naam + datum
+    data.wedstrijden.forEach(pw => {
+      const deel = (pw.deelnemers ? pw.deelnemers : data.players.map(p => p.id)).map(id => sleutel[id]).filter(Boolean);
+      let w = st.wedstrijden.find(x => x.naam === pw.naam && x.datum === pw.datum);
+      if (w) w.locatie = pw.locatie || w.locatie || "Kast";
+      if (!w) { w = { id: st.teller++, naam: pw.naam, datum: pw.datum, rondes: {}, deelnemers: [], blad: {} }; st.wedstrijden.push(w); }
+      w.rondes = JSON.parse(JSON.stringify(pw.rondes || {}));
+      w.locatie = pw.locatie || w.locatie || "Kast";
+      w.deelnemers = [...new Set([...w.deelnemers, ...deel])];
+    });
+    const pcActief = data.wedstrijden.find(x => x.id === data.activeWed);
+    if (pcActief) {
+      const w = st.wedstrijden.find(x => x.naam === pcActief.naam && x.datum === pcActief.datum);
+      if (w) { st.actief = w.id; st.nr = pcActief.round || 1; }
+    }
+    if (!st.actief && st.wedstrijden.length) st.actief = st.wedstrijden[st.wedstrijden.length - 1].id;
+    bewaar();
+  }).catch(() => alert('Het bestand kon niet worden gelezen.')).finally(() => { e.target.value = ''; });
+}
+
+/* ---------- Firebase (REST) ---------- */
+function stuurNaarFirebase(){
+  if (!FIREBASE_URL) { zetSync('Lokaal'); return; }
+  zetSync('Synchroniseren…');
+  fetch(`${FIREBASE_URL}/ipad.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) })
+    .then(r => zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status)).catch(e => zetSync('Geen verbinding: ' + e.message));
+}
+function zetSync(t){ document.getElementById('syncStatus').textContent = t; }
+let koppelOntgrendeld = false;
+async function hashWw(t){
+  const enc = new TextEncoder().encode(t);
+  if (window.crypto && crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', enc);
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  let x = 5381;
+  for (const c of enc) x = ((x << 5) + x + c) >>> 0;
+  return 'djb2-' + x;
+}
+function toonKopSlot(){
+  const slot = document.getElementById('kopSlot');
+  const ww = localStorage.getItem('schietkaart-ww');
+  document.getElementById('kopInhoud').hidden = !koppelOntgrendeld;
+  if (koppelOntgrendeld) { slot.innerHTML = ''; return; }
+  if (!ww) {
+    slot.innerHTML = `<div class="klein">Stel eerst een wachtwoord in. Dat voorkomt dat iemand de koppeling per ongeluk wijzigt.</div>
+      <input type="password" class="tekst" id="wwNieuw" placeholder="Nieuw wachtwoord">
+      <input type="password" class="tekst" id="wwHerhaal" placeholder="Herhaal het wachtwoord">
+      <div class="acties"><button id="wwInstellen">Wachtwoord instellen</button></div>`;
+    document.getElementById('wwInstellen').addEventListener('click', wwInstellenIpad);
+  } else {
+    slot.innerHTML = `<div class="klein">Vul het wachtwoord in om de koppeling te wijzigen.</div>
+      <input type="password" class="tekst" id="wwIn" placeholder="Wachtwoord">
+      <div class="acties"><button id="wwOntgrendel">Ontgrendel</button></div>`;
+    document.getElementById('wwOntgrendel').addEventListener('click', wwOntgrendel);
+    document.getElementById('wwIn').addEventListener('keydown', e => { if (e.key === 'Enter') wwOntgrendel(); });
+  }
+}
+async function wwInstellenIpad(){
+  const a = document.getElementById('wwNieuw').value;
+  const b = document.getElementById('wwHerhaal').value;
+  if (a.length < 4) { alert('Kies een wachtwoord van minstens 4 tekens.'); return; }
+  if (a !== b) { alert('De wachtwoorden zijn niet gelijk.'); return; }
+  try { localStorage.setItem('schietkaart-ww', await hashWw(a)); } catch (e) { alert('Opslaan lukt niet.'); return; }
+  koppelOntgrendeld = true;
+  toonKopSlot();
+}
+async function wwOntgrendel(){
+  const invoer = document.getElementById('wwIn').value;
+  if ((await hashWw(invoer)) === localStorage.getItem('schietkaart-ww')) {
+    koppelOntgrendeld = true;
+    toonKopSlot();
+  } else {
+    alert('Wachtwoord onjuist.');
+  }
+}
+async function wwWijzigen(){
+  const oud = prompt('Huidig wachtwoord:');
+  if (oud === null) return;
+  if ((await hashWw(oud)) !== localStorage.getItem('schietkaart-ww')) { alert('Wachtwoord onjuist.'); return; }
+  const nieuw = prompt('Nieuw wachtwoord (minstens 4 tekens):');
+  if (!nieuw || nieuw.length < 4) { alert('Wachtwoord niet gewijzigd.'); return; }
+  localStorage.setItem('schietkaart-ww', await hashWw(nieuw));
+  alert('Wachtwoord gewijzigd.');
+}
+function openKoppelingen(){
+  koppelOntgrendeld = false;
+  document.getElementById('kopAdres').value = FIREBASE_URL;
+  document.getElementById('kopStatus').textContent = FIREBASE_URL ? 'Adres ingesteld.' : 'Nog geen adres ingesteld: alles blijft op dit apparaat.';
+  document.getElementById('koppelModal').hidden = false;
+  toonKopSlot();
+}
+function adresGoed(a){ return /^https:\/\/[^\/]+\.firebasedatabase\.app(\/[A-Za-z0-9_\-]+)?\/?$/.test(a.trim()); }
+function testVerbinding(){
+  const a = document.getElementById('kopAdres').value.trim().replace(/\/$/, '');
+  const s = document.getElementById('kopStatus');
+  if (!adresGoed(a)) { s.textContent = 'Dit lijkt geen Firebase-adres. Controleer het.'; return; }
+  s.textContent = 'Bezig met testen…';
+  fetch(`${a}/.json?shallow=true`).then(r => { s.textContent = r.ok ? 'Verbinding gelukt ✓' : `Geen verbinding (${r.status}). Controleer de regels in Firebase.`; })
+    .catch(() => { s.textContent = 'Geen verbinding. Is er internet?'; });
+}
+function slaKoppelingOp(){
+  const a = document.getElementById('kopAdres').value.trim().replace(/\/$/, '');
+  if (a && !adresGoed(a)) { document.getElementById('kopStatus').textContent = 'Dit lijkt geen Firebase-adres. Controleer het.'; return; }
+  FIREBASE_URL = a;
+  try { localStorage.setItem('schietkaart-firebase-v2', a); } catch (e) {}
+  document.getElementById('koppelModal').hidden = true;
+  zetSync(a ? 'Koppeling ingesteld' : 'Lokaal');
+  bewaar();
+}
+// De pc-gegevens (schutters, wedstrijden, locaties) ophalen
+// Verander een schuttersleutel overal (deelnemers, rijen, gestopt)
+function wisleutel(oud, nieuw){
+  st.wedstrijden.forEach(w => {
+    w.deelnemers = (w.deelnemers || []).map(k => k === oud ? nieuw : k);
+    w.vertrokken = (w.vertrokken || []).map(k => k === oud ? nieuw : k);
+    Object.values(w.blad || {}).forEach(rijen => {
+      if (rijen[oud]) { rijen[nieuw] = rijen[oud]; delete rijen[oud]; }
+    });
+  });
+}
+async function haalPcOp(){
+  if (!FIREBASE_URL) return;
+  try {
+    const r = await fetch(`${FIREBASE_URL}/pc.json`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (!d || !d.bijgewerkt || d.bijgewerkt <= (st.pcTs || 0)) return;
+    st.pcTs = d.bijgewerkt;
+    // de lijst met locaties (bomen en kasten) van de pc
+    if (Array.isArray(d.locaties) && d.locaties.length) st.locaties = d.locaties;
+    (d.roster || []).forEach(p => {
+      let r0 = st.roster.find(x => x.key === p.key);
+      if (r0) { r0.naam = p.naam; if (p.foto && !r0.foto) r0.foto = p.foto; return; }
+      // schutter die op de iPad is toegevoegd en nu op de pc staat: koppel de sleutels
+      const loc = st.roster.find(x => String(x.key).startsWith('ipad-') && x.naam.trim().toLowerCase() === String(p.naam).trim().toLowerCase());
+      if (loc) { wisleutel(loc.key, p.key); loc.key = p.key; loc.naam = p.naam; if (p.foto && !loc.foto) loc.foto = p.foto; }
+      else st.roster.push({ key: p.key, naam: p.naam, foto: p.foto || undefined });
+    });
+    // schutters die op de pc zijn verwijderd, verdwijnen ook hier
+    const pcSleutels = new Set((d.roster || []).map(p => p.key));
+    st.roster = st.roster.filter(r => !String(r.key).startsWith('pc-') || pcSleutels.has(r.key));
+    // wedstrijden die op de pc verwijderd zijn, verdwijnen ook hier
+    const bestaand = new Set((d.wedstrijden || []).map(x => x.naam + '|' + x.datum));
+    st.wedstrijden = st.wedstrijden.filter(w => bestaand.has(w.naam + '|' + w.datum));
+    if (!st.wedstrijden.find(w => w.id === st.actief)) st.actief = st.wedstrijden.length ? st.wedstrijden[0].id : null;
+    (d.wedstrijden || []).forEach(pw => {
+      let w = st.wedstrijden.find(x => x.naam === pw.naam && x.datum === pw.datum);
+      if (!w) {
+        w = { id: st.teller++, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: pw.deelnemers || [], vertrokken: pw.vertrokken || [], blad: {} };
+        st.wedstrijden.push(w);
+      } else {
+        w.locatie = pw.locatie || w.locatie;
+        // rondes van de pc (buks per ronde) komen door; de pc wint bij gelijke rondes
+        w.rondes = { ...(w.rondes || {}), ...(pw.rondes || {}) };
+        // de ronde die op de pc actief is, wordt ook op de iPad gevolgd
+        if (w.id === st.actief && pw.round && pw.round > st.nr) st.nr = pw.round;
+        // de pc bepaalt de deelnemers; alleen iPad-schutters die nog niet op de pc staan, blijven staan
+        const eigen = (w.deelnemers || []).filter(k => String(k).startsWith('ipad-'));
+        w.deelnemers = [...new Set([...(pw.deelnemers || []), ...eigen])];
+        w.vertrokken = pw.vertrokken || w.vertrokken || [];
+      }
+    });
+    bewaar();
+  } catch (e) { zetSync('Ophalen pc mislukt: ' + e.message); }
+}
+setInterval(haalPcOp, 5000);
+setTimeout(haalPcOp, 1000);
+
+/* ---------- schutters op de wedstrijd ---------- */
+function openSchutterKeuze(){
+  document.getElementById('zoekVeld').hidden = true;
+  document.getElementById('schutterLijst').hidden = true;
+  if (!curW()) { alert('Maak eerst een wedstrijd aan.'); return; }
+  document.getElementById('zoekVeld').value = '';
+  document.getElementById('nieuwNaam').value = '';
+  pendingFoto = null;
+  document.getElementById('smFoto').textContent = '📷 Foto';
+  document.getElementById('schutterModal').hidden = false;
+  toonLijst();
+  setTimeout(() => document.getElementById('zoekVeld').focus(), 50);
+}
+function toonLijst(){
+  const w = curW();
+  const zoek = document.getElementById('zoekVeld').value.trim().toLowerCase();
+  const gekozen = w ? w.deelnemers : [];
+  const lijst = [...st.roster].filter(r => r.naam.toLowerCase().includes(zoek)).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  document.getElementById('schutterLijst').innerHTML = lijst.length
+    ? lijst.map(r => `<button onclick="kiesSchutter('${r.key}')">${esc(r.naam)} ${gekozen.includes(r.key) ? '<span class="klein">· al op de lijst</span>' : ''}</button>`).join('')
+    : '<div class="klein" style="padding:12px">Geen schutters gevonden.</div>';
+}
+function kiesSchutter(key){
+  const w = curW();
+  if (schutterRijKey) {
+    const i = w.deelnemers.indexOf(schutterRijKey);
+    if (i >= 0) w.deelnemers[i] = key;
+    schutterRijKey = null;
+  } else if (!w.deelnemers.includes(key)) {
+    w.deelnemers.push(key);
+  }
+  document.getElementById('schutterModal').hidden = true;
+  bewaar();
+}
+function voegNieuweSchutter(){
+  const naam = document.getElementById('nieuwNaam').value.trim();
+  if (!naam) { document.getElementById('nieuwNaam').focus(); return; }
+  const bestaat = st.roster.find(r => r.naam.toLowerCase() === naam.toLowerCase());
+  if (bestaat) { alert('Deze schutter staat al in de database. Laat hem op de pc aan de wedstrijd toevoegen.'); return; }
+  const r = { key: nieuweKey(), naam, nieuw: true };
+  if (pendingFoto) { r.foto = pendingFoto; pendingFoto = null; }
+  st.roster.push(r);
+  kiesSchutter(r.key);
+}
+function verwijderUitWedstrijd(key){
+  const w = curW();
+  if (!confirm(`${naamVan(key)} van deze wedstrijd halen? De scores blijven bewaard in de wedstrijd.`)) return;
+  w.deelnemers = w.deelnemers.filter(k => k !== key);
+  bewaar();
+}
+
+/* ---------- acties op het blad ---------- */
+function klikCel(key, soort, i){
+  const w = curW();
+  const r = rijData(w, st.nr, key);
+  if (r.validated) return;
+  const lijst = r[soort];
+  if (i < lijst.length) {
+    if (lijst[i] === 'P') lijst[i] = 'X';
+    else if (i === lijst.length - 1) lijst.pop();
+    else lijst[i] = 'P';
+  } else if (i === lijst.length && lijst.length < maxVoor(w, st.nr)[soort]) {
+    lijst.push('P');
+  }
+  bewaar();
+}
+// Foto van de schutter: verkleind en bij de schutter opgeslagen
+function kiesFoto(key){
+  const i = document.getElementById('fotoIn');
+  i.dataset.key = key;
+  i.click();
+}
+function verwerkFoto(e){
+  const f = e.target.files[0];
+  const key = e.target.dataset.key;
+  e.target.value = '';
+  if (!f || !key) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 240;
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if (key === 'NEW') {
+        pendingFoto = c.toDataURL('image/jpeg', 0.85);
+        document.getElementById('smFoto').textContent = '📷 Foto ✓';
+        return;
+      }
+      const ro = st.roster.find(x => x.key === key);
+      if (ro) { ro.foto = c.toDataURL('image/jpeg', 0.85); bewaar(); }
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+}
+function vastZetten(key){
+  const w = curW();
+  rijData(w, st.nr, key).validated = true;
+  const volgende = volgendeKey(w, key);
+  bewaar();
+  if (volgende) toonVolgende(volgende);
+  else toonBanner('Alle schutters zijn vastgezet voor deze ronde.');
+}
+// De eerstvolgende schutter (in de lijst na deze) die nog niet vastgezet is
+// Alleen in een wedstrijd in de kast kan een schutter als vroegtijdig gestopt worden aangemerkt
+function kastWed(w){ return (w.locatie || 'Kast').toLowerCase() === 'kast'; }
+function isGestopt(w, key){ return (w.vertrokken || []).includes(key); }
+function zetGestopt(key, aan){
+  const w = curW();
+  w.vertrokken = w.vertrokken || [];
+  if (aan && !w.vertrokken.includes(key)) w.vertrokken.push(key);
+  if (!aan) w.vertrokken = w.vertrokken.filter(k => k !== key);
+  bewaar();
+}
+function vraagGestopt(key){
+  if (!confirm(`${naamVan(key)} als vroegtijdig gestopt aanmerken? Deze schutter telt dan niet meer mee voor de volgende schutter.`)) return;
+  zetGestopt(key, true);
+}
+function volgendeKey(w, key){
+  const lijst = w.deelnemers;
+  const i = lijst.indexOf(key);
+  for (let k = 1; k <= lijst.length; k++) {
+    const c = lijst[(i + k) % lijst.length];
+    if (!rijData(w, st.nr, c).validated && !isGestopt(w, c)) return c;
+  }
+  return null;
+}
+function toonVolgende(key){ toonBanner(`Volgende schutter: <b>${esc(naamVan(key))}</b>`); }
+let bannerTimer = null;
+function toonBanner(html){
+  const b = document.getElementById('volgendeBanner');
+  b.innerHTML = html;
+  b.hidden = false;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { b.hidden = true; }, 5000);
+  b.onclick = () => { b.hidden = true; };
+}
+function heropen(key){
+  rijData(curW(), st.nr, key).validated = false;
+  bewaar();
+}
+
+/* ---------- wedstrijd en ronde ---------- */
+function openWedModal(){
+  document.getElementById('wNaam').value = '';
+  document.getElementById('wDatum').value = vandaag();
+  const locs = (st.locaties && st.locaties.length) ? st.locaties : ['Kast'];
+  document.getElementById('wLoc').innerHTML = locs.map(l => `<option>${esc(l)}</option>`).join('');
+  document.getElementById('wedModal').hidden = false;
+  setTimeout(() => document.getElementById('wNaam').focus(), 50);
+}
+function maakWedstrijd(){
+  const naam = document.getElementById('wNaam').value.trim();
+  if (!naam) { document.getElementById('wNaam').focus(); return; }
+  const w = { id: st.teller++, naam, datum: document.getElementById('wDatum').value || vandaag(), locatie: document.getElementById('wLoc').value || 'Kast', rondes: {}, deelnemers: [], blad: {} };
+  st.wedstrijden.push(w);
+  st.actief = w.id;
+  st.nr = 1;
+  document.getElementById('wedModal').hidden = true;
+  bewaar();
+  openBuks(false);
+}
+function openBuks(nieuw){
+  const w = curW();
+  if (!w) { alert('Maak eerst een wedstrijd aan.'); return; }
+  bmNieuw = nieuw;
+  const m = maxVoor(w, st.nr);
+  document.getElementById('bmTitel').textContent = nieuw ? `Nieuwe ronde ${st.nr}: aantal buks` : `Ronde ${st.nr}: aantal buks`;
+  document.getElementById('bgVal').value = m.groot;
+  document.getElementById('bkVal').value = m.klein;
+  document.getElementById('buksModal').hidden = false;
+}
+function sluitBuks(){ document.getElementById('buksModal').hidden = true; }
+function bevestigBuks(){
+  const w = curW();
+  w.rondes = w.rondes || {};
+  w.rondes[st.nr] = {
+    groot: Math.max(0, Math.min(60, parseInt(document.getElementById('bgVal').value, 10) || 0)),
+    klein: Math.max(0, Math.min(60, parseInt(document.getElementById('bkVal').value, 10) || 0))
+  };
+  sluitBuks();
+  bewaar();
+}
+function annuleerBuks(){
+  if (bmNieuw) { st.nr--; render(); }
+  sluitBuks();
+}
+function nieuweRonde(){
+  if (!curW()) { alert('Maak eerst een wedstrijd aan.'); return; }
+  if (st.nr >= 10) { alert('Maximaal 10 rondes.'); return; }
+  st.nr++;
+  openBuks(true);
+}
+function wijzigAantal(soort, delta){
+  const v = document.getElementById(soort === 'groot' ? 'bgVal' : 'bkVal');
+  v.value = Math.max(0, Math.min(60, (parseInt(v.value, 10) || 0) + delta));
+}
+
+/* ---------- weergave ---------- */
+// Locatie van deze iPad (alleen op dit apparaat bewaard)
+function getMijnLocatie(){ return localStorage.getItem('schietkaart-locatie') || ''; }
+function locatieLijst(){ return (st.locaties && st.locaties.length) ? st.locaties : ['Kast']; }
+function mijnWedstrijden(){
+  const mijn = getMijnLocatie();
+  return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn);
+}
+function openLocatie(){
+  document.getElementById('locKeuze').innerHTML = locatieLijst().map(l => `<option ${l === getMijnLocatie() ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  document.getElementById('locModal').hidden = false;
+}
+function slaLocatieOp(){
+  const l = document.getElementById('locKeuze').value;
+  try { localStorage.setItem('schietkaart-locatie', l); } catch (e) {}
+  document.getElementById('locModal').hidden = true;
+  st.actief = null;
+  render();
+}
+function render(){
+  const w = curW();
+  document.getElementById('kop').textContent = w ? w.naam : 'Schietkaart';
+  document.getElementById('verTekst').textContent = st.ver ? `Vereniging: ${st.ver}` : '';
+  const sel = document.getElementById('wedSelect');
+  const lijstW = mijnWedstrijden();
+  if (lijstW.length && !lijstW.find(x => x.id === st.actief)) st.actief = lijstW[0].id;
+  sel.innerHTML = lijstW.length
+    ? lijstW.map(x => `<option value="${x.id}" ${x.id === st.actief ? 'selected' : ''}>${esc(x.naam)} · ${esc(x.locatie || 'Kast')} (${esc(datumNL(x.datum))})</option>`).join('')
+    : '<option>Geen wedstrijd</option>';
+
+  if (!w) {
+    document.getElementById('geenWed').hidden = false;
+    document.getElementById('geenWed').innerHTML = 'Er is nog geen wedstrijd op deze iPad. Maak die op de pc aan en laad hem via <b>📂 Van pc</b>.';
+    document.getElementById('blad').hidden = true;
+    document.getElementById('rondeBadge').textContent = '';
+    return;
+  }
+  document.getElementById('geenWed').hidden = true;
+  document.getElementById('blad').hidden = false;
+  const m = maxVoor(w, st.nr);
+  document.getElementById('titelTekst').textContent = `${datumNL(w.datum)} · ${w.locatie || 'Kast'} · Ronde ${st.nr}`;
+  document.getElementById('rondeBadge').textContent = `Ronde ${st.nr} · ${m.groot} groot · ${m.klein} klein`;
+
+  const blokken = [];
+  if (m.groot) blokken.push({ soort: 'groot', label: 'Grote buks', n: m.groot });
+  if (m.klein) blokken.push({ soort: 'klein', label: 'Kleine buks', n: m.klein });
+
+  let html = '';
+  if (!blokken.length) {
+    html += '<div class="geen" style="padding:10px 4px">Kies met 🎯 Buks het aantal grote en kleine buks voor deze ronde.</div>';
+  }
+  if (w.deelnemers.length && blokken.length) {
+    html += '<table class="korps"><thead>';
+    html += '<tr><th rowspan="2">Naam</th><th rowspan="2">Volgnr</th>';
+    blokken.forEach(b => { html += `<th colspan="${b.n}">${b.label}</th>`; });
+    html += '<th rowspan="2">Totaal</th><th rowspan="2"></th></tr>';
+    html += '<tr>';
+    blokken.forEach(b => { for (let i = 0; i < b.n; i++) html += `<th class="${i % 3 === 0 ? 'groep' : ''}">${i + 1}</th>`; });
+    html += '</tr></thead><tbody>';
+    w.deelnemers.forEach((key, ri) => {
+      const r = rijData(w, st.nr, key);
+      let raak = 0;
+      const gestopt = isGestopt(w, key);
+      html += `<tr class="${r.validated ? 'vast' : ''} ${gestopt ? 'gestopt' : ''}">`;
+      html += `<td class="naam">${esc(naamVan(key))}</td>`;
+      html += `<td class="volg">${ri + 1}</td>`;
+      blokken.forEach(b => {
+        for (let i = 0; i < b.n; i++) {
+          const s = r[b.soort][i] || '';
+          if (s === 'P') raak++;
+          html += `<td class="${i % 3 === 0 ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
+        }
+      });
+      html += `<td class="tot">${raak}</td>`;
+      const stopKnop = kastWed(w)
+        ? (gestopt
+          ? `<button class="ghost" style="padding:2px 6px;font-size:.75rem" onclick="zetGestopt('${key}', false)" title="Weer meedoen">↺ meedoen</button>`
+          : `<button class="ghost" style="padding:2px 6px;font-size:.75rem" onclick="vraagGestopt('${key}')" title="Vroegtijdig gestopt">⏹ gestopt</button>`)
+        : '';
+      html += `<td>${r.validated ? `<button class="ghost" style="padding:2px 6px;font-size:.75rem" onclick="heropen('${key}')">↺</button>` : (gestopt ? '' : `<button class="vinkje" onclick="vastZetten('${key}')" title="Ronde vastzetten">✓</button>`)} ${stopKnop}</td>`;
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+  } else if (!w.deelnemers.length) {
+    html += '<div class="geen" style="padding:10px 4px">Nog geen schutters op deze wedstrijd. Kies er hieronder één.</div>';
+  }
+  document.getElementById('tabelWrap').innerHTML = html;
+  passRijenAan();
+}
+// Tik op een naam: kies een andere schutter voor die rij
+function openRijKeuze(key){ schutterRijKey = key; openSchutterKeuze(); }
+
+// Verdeel de beschikbare hoogte over de schutters, zodat alles op het scherm past
+function passRijenAan(){
+  const wrap = document.getElementById('tabelWrap');
+  const tabel = wrap && wrap.querySelector('table');
+  if (!tabel) return;
+  const kop = tabel.querySelector('thead');
+  const rijen = tabel.querySelectorAll('tbody tr');
+  const beschikbaar = wrap.clientHeight - (kop ? kop.offsetHeight : 0) - 4;
+  const per = Math.max(40, Math.floor(beschikbaar / Math.max(1, rijen.length)));
+  rijen.forEach(r => { r.style.height = per + 'px'; });
+}
+window.addEventListener('resize', passRijenAan);
+window.addEventListener('orientationchange', () => setTimeout(passRijenAan, 200));
+
+/* ---------- koppelingen ---------- */
+document.getElementById('wedSelect').addEventListener('change', e => { st.actief = Number(e.target.value); st.nr = 1; bewaar(); });
+document.getElementById('laadKnop').addEventListener('click', () => document.getElementById('laadIn').click());
+document.getElementById('locKnop').addEventListener('click', openLocatie);
+document.getElementById('ophaalKnop').addEventListener('click', async () => {
+  st.pcTs = 0;
+  zetSync('Ophalen van de pc…');
+  await haalPcOp();
+  zetSync('Opgehaald van de pc');
+});
+document.getElementById('locOpslaan').addEventListener('click', slaLocatieOp);
+document.getElementById('locAnnuleer').addEventListener('click', () => { document.getElementById('locModal').hidden = true; });
+document.getElementById('laadIn').addEventListener('change', verwerkPcBestand);
+document.getElementById('fotoIn').addEventListener('change', verwerkFoto);
+document.getElementById('smFoto').addEventListener('click', () => { const i = document.getElementById('fotoIn'); i.dataset.key = 'NEW'; i.click(); });
+document.getElementById('rVorige').addEventListener('click', () => { if (st.nr > 1) { st.nr--; bewaar(); } });
+document.getElementById('rVolgende').addEventListener('click', () => { if (curW()) { st.nr++; bewaar(); } });
+document.getElementById('rNieuw').addEventListener('click', nieuweRonde);
+document.getElementById('buksKnop').addEventListener('click', () => openBuks(false));
+document.getElementById('bgMin').addEventListener('click', () => wijzigAantal('groot', -1));
+document.getElementById('bgPlus').addEventListener('click', () => wijzigAantal('groot', 1));
+document.getElementById('bkMin').addEventListener('click', () => wijzigAantal('klein', -1));
+document.getElementById('bkPlus').addEventListener('click', () => wijzigAantal('klein', 1));
+document.getElementById('bmOk').addEventListener('click', bevestigBuks);
+document.getElementById('bmAnnuleer').addEventListener('click', annuleerBuks);
+document.getElementById('schutterKnop').addEventListener('click', () => { schutterRijKey = null; openSchutterKeuze(); });
+
+document.getElementById('smSluit').addEventListener('click', () => { document.getElementById('schutterModal').hidden = true; });
+document.getElementById('smNieuw').addEventListener('click', voegNieuweSchutter);
+document.getElementById('nieuwNaam').addEventListener('keydown', e => { if (e.key === 'Enter') voegNieuweSchutter(); });
+document.getElementById('kopKnop').addEventListener('click', () => document.body.classList.toggle('toonKop'));
+// Volledig scherm: werkt op Android en pc. Op de iPad staat Safari dat niet toe; daar helpt "Zet op beginscherm".
+document.getElementById('koppelKnop').addEventListener('click', openKoppelingen);
+document.getElementById('kopTest').addEventListener('click', testVerbinding);
+document.getElementById('kopOpslaan').addEventListener('click', slaKoppelingOp);
+document.getElementById('kopSluit').addEventListener('click', () => { document.getElementById('koppelModal').hidden = true; });
+document.getElementById('kopWwWijzig').addEventListener('click', wwWijzigen);
+document.getElementById('schermKnop').addEventListener('click', () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (el.requestFullscreen) {
+    el.requestFullscreen().catch(() => toonBanner('Volledig scherm kan hier niet. Op de iPad: tik op het deelicoon en kies "Zet op beginscherm". Dan opent de app zonder balken.'));
+  } else {
+    toonBanner('Volledig scherm kan hier niet. Op de iPad: tik op het deelicoon en kies "Zet op beginscherm".');
+  }
+  setTimeout(() => window.scrollTo(0, 1), 150);
+});
+
+render();
+if (!getMijnLocatie() && st.wedstrijden.length) setTimeout(openLocatie, 300);
+// Een bestand dat van de telefoon of iPad als bestand is geopend, kan niet altijd synchroniseren
+if (location.protocol === 'file:') zetSync('Geen koppeling: open de app via een webadres');
+</script>
+</body>
+</html>
