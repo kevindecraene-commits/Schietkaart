@@ -45,8 +45,12 @@ table.korps{border-collapse:collapse;width:100%;font-family:Georgia,"Times New R
 table.korps td.cel-cel{padding:0}
 table.korps th,table.korps td{border:1px solid var(--border);padding:0;text-align:center;vertical-align:middle;font-family:Georgia,"Times New Roman",serif}
 table.korps th{font-weight:700;font-size:.8em;background:#fff;height:28px}
-table.korps td.naam{text-align:left;padding:0;width:1%;white-space:nowrap}
-table.korps td.naam button{width:100%;white-space:nowrap;text-align:left;background:transparent;color:var(--ink);padding:6px 8px;font-family:system-ui,-apple-system,sans-serif;font-size:1em;border-radius:0}
+table.korps{table-layout:fixed}
+table.korps td.naam{text-align:left;padding:0;white-space:nowrap;overflow:hidden}
+table.korps col.cVolg{width:44px}
+table.korps col.cTot{width:56px}
+table.korps col.cActie{width:120px}
+table.korps td.naam button{width:100%;white-space:nowrap;overflow:hidden;text-align:left;background:transparent;color:var(--ink);padding:6px 8px;font-family:system-ui,-apple-system,sans-serif;font-size:1em;border-radius:0}
 table.korps td.naam button.leeg{color:var(--muted);font-style:italic}
 table.korps td.volg{width:1%;padding:0 4px;font-weight:700}
 table.korps td.tot{font-weight:700;width:1%;white-space:nowrap;padding:0 6px}
@@ -671,7 +675,9 @@ function render(){
     html += '<div class="geen" style="padding:10px 4px">Kies met 🎯 Buks het aantal grote en kleine buks voor deze ronde.</div>';
   }
   if (w.deelnemers.length && blokken.length) {
-    html += '<table class="korps"><thead>';
+    html += '<table class="korps"><colgroup><col id="colNaam"><col class="cVolg">';
+    blokken.forEach(b => { for (let i = 0; i < b.n; i++) html += '<col class="cSchot">'; });
+    html += '<col class="cTot"><col class="cActie"></colgroup><thead>';
     html += '<tr><th rowspan="2">Naam</th><th rowspan="2">Volgnr</th>';
     blokken.forEach(b => { html += `<th colspan="${b.n}">${b.label}</th>`; });
     html += '<th rowspan="2">Totaal</th><th rowspan="2"></th></tr>';
@@ -706,7 +712,19 @@ function render(){
     html += '<div class="geen" style="padding:10px 4px">Nog geen schutters op deze wedstrijd. Kies er hieronder één.</div>';
   }
   document.getElementById('tabelWrap').innerHTML = html;
+  zetNaamBreedte();
   passRijenAan();
+}
+// De naamkolom krijgt de breedte van de langste naam; de schotkolommen blijven even breed
+function zetNaamBreedte(){
+  const col = document.getElementById('colNaam');
+  if (!col) return;
+  const cv = document.createElement('canvas').getContext('2d');
+  const knop = document.querySelector('table.korps td.naam button') || document.body;
+  cv.font = getComputedStyle(knop).font;
+  let max = 0;
+  document.querySelectorAll('table.korps td.naam button').forEach(b => { max = Math.max(max, cv.measureText(b.textContent).width); });
+  col.style.width = Math.ceil(max + 22) + 'px';
 }
 // Tik op een naam: kies een andere schutter voor die rij
 function openRijKeuze(key){ schutterRijKey = key; openSchutterKeuze(); }
