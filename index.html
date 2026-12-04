@@ -3261,10 +3261,17 @@ const SYNC_URL = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebaseda
 let syncIpadTs = 0;
 let syncLaatstGeschreven = '';
 function syncStatus(t){ const el = document.getElementById('syncPcStatus'); if (el) el.textContent = t; }
+// Firebase slaat lijsten soms als object op (bv. als er lege plekken zijn); dit maakt er altijd een lijst van
+function arr(x){
+  if (Array.isArray(x)) return x;
+  if (x && typeof x === 'object') return Object.values(x);
+  return [];
+}
 function syncIpadBinnenhalen(d){
   const stat = { wed: 0, geen: 0, schoten: 0, onbekend: 0 };
   const sleutel = {};
-  (d.roster || []).forEach(r => {
+  arr(d.roster).forEach(r => {
+    if (!r || !r.key) return;
     if (String(r.key).startsWith('pc-')) {
       const pid = Number(String(r.key).slice(3));
       const p = players.find(x => x.id === pid);
@@ -3276,27 +3283,29 @@ function syncIpadBinnenhalen(d){
       if (r.foto && !p.foto) p.foto = r.foto;
     }
   });
-  (d.wedstrijden || []).forEach(iw => {
+  arr(d.wedstrijden).forEach(iw => {
+    if (!iw || !iw.naam) return;
     const w = wedstrijden.find(x => x.naam === iw.naam && x.datum === iw.datum);
     // een wedstrijd die op de pc is verwijderd, wordt niet opnieuw aangemaakt
     if (!w) { stat.geen++; return; }
     stat.wed++;
     w.rondes = { ...(w.rondes || {}), ...(iw.rondes || {}) };
     if (iw.locatie) w.locatie = iw.locatie;
-    const ids = (iw.deelnemers || []).map(k => sleutel[k]).filter(Boolean);
+    const ids = arr(iw.deelnemers).map(k => sleutel[k]).filter(Boolean);
     w.deelnemers = [...new Set([...(w.deelnemers || []), ...ids])];
-    const weg = (iw.vertrokken || []).map(k => sleutel[k]).filter(Boolean);
+    const weg = arr(iw.vertrokken).map(k => sleutel[k]).filter(Boolean);
     w.vertrokken = [...new Set([...(w.vertrokken || []), ...weg])];
     Object.entries(iw.blad || {}).forEach(([nrTxt, rijen]) => {
       const nr = Number(nrTxt);
       w.round = Math.max(w.round || 1, nr);
-      Object.entries(rijen).forEach(([key, rij]) => {
+      Object.entries(rijen || {}).forEach(([key, rij]) => {
+        if (!rij || typeof rij !== 'object') return;
         const pid = sleutel[key];
         if (!pid) { stat.onbekend++; return; }
         const e = w.entries[pid] || { round: nr, validated: [], shots: [] };
         e.shots = e.shots.filter(s => s.round !== nr);
-        (rij.groot || []).forEach(v => { if (v) e.shots.push({ size: 'groot', hit: v === 'P', round: nr }); });
-        (rij.klein || []).forEach(v => { if (v) e.shots.push({ size: 'klein', hit: v === 'P', round: nr }); });
+        arr(rij.groot).forEach(v => { if (v) e.shots.push({ size: 'groot', hit: v === 'P', round: nr }); });
+        arr(rij.klein).forEach(v => { if (v) e.shots.push({ size: 'klein', hit: v === 'P', round: nr }); });
         e.validated = e.validated.filter(x => x !== nr);
         if (rij.validated) e.validated.push(nr);
         e.round = Math.max(e.round || 0, nr);
@@ -3657,6 +3666,26 @@ if (isSbWindow) {
 }
 if (!location.hash) location.hash = '#punten';
 showView();
+</script>
+<div id="foutBalk" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#7a1020;color:#fff;padding:10px 14px;font:14px/1.4 monospace;white-space:pre-wrap;max-height:40vh;overflow:auto"></div>
+<script>
+// Toont fouten direct op het scherm, zodat we de exacte regel kunnen zien
+(function(){
+  function toon(tekst){
+    const b = document.getElementById('foutBalk');
+    if (!b) return;
+    b.style.display = 'block';
+    b.textContent = (b.textContent ? b.textContent + '\n\n' : '') + tekst;
+  }
+  window.addEventListener('error', e => {
+    toon('FOUT: ' + e.message + '\nBestand: ' + (e.filename || '?') + '\nRegel: ' + (e.lineno || '?') + ', kolom: ' + (e.colno || '?'));
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const r = e.reason || {};
+    toon('FOUT (achtergrond): ' + (r.message || r) + '\n' + (r.stack ? r.stack.split('\n').slice(0, 3).join('\n') : ''));
+  });
+  window.foutToon = toon;
+})();
 </script>
 </body>
 </html>
