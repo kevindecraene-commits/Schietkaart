@@ -337,6 +337,11 @@ function slaKoppelingOp(){
   zetSync(a ? 'Koppeling ingesteld' : 'Lokaal');
   bewaar();
 }
+function arr(x){
+  if (Array.isArray(x)) return x;
+  if (x && typeof x === 'object') return Object.values(x);
+  return [];
+}
 // De pc-gegevens (schutters, wedstrijden, locaties) ophalen
 // Verander een schuttersleutel overal (deelnemers, rijen, gestopt)
 function wisleutel(oud, nieuw){
@@ -358,7 +363,8 @@ async function haalPcOp(){
     st.pcTs = d.bijgewerkt;
     // de lijst met locaties (bomen en kasten) van de pc
     if (Array.isArray(d.locaties) && d.locaties.length) st.locaties = d.locaties;
-    (d.roster || []).forEach(p => {
+    arr(d.roster).forEach(p => {
+      if (!p || !p.key) return;
       let r0 = st.roster.find(x => x.key === p.key);
       if (r0) { r0.naam = p.naam; if (p.foto && !r0.foto) r0.foto = p.foto; return; }
       // schutter die op de iPad is toegevoegd en nu op de pc staat: koppel de sleutels
@@ -373,10 +379,11 @@ async function haalPcOp(){
     const bestaand = new Set((d.wedstrijden || []).map(x => x.naam + '|' + x.datum));
     st.wedstrijden = st.wedstrijden.filter(w => bestaand.has(w.naam + '|' + w.datum));
     if (!st.wedstrijden.find(w => w.id === st.actief)) st.actief = st.wedstrijden.length ? st.wedstrijden[0].id : null;
-    (d.wedstrijden || []).forEach(pw => {
+    arr(d.wedstrijden).forEach(pw => {
+      if (!pw || !pw.naam) return;
       let w = st.wedstrijden.find(x => x.naam === pw.naam && x.datum === pw.datum);
       if (!w) {
-        w = { id: st.teller++, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: pw.deelnemers || [], vertrokken: pw.vertrokken || [], blad: {} };
+        w = { id: st.teller++, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: arr(pw.deelnemers), vertrokken: arr(pw.vertrokken), blad: {} };
         st.wedstrijden.push(w);
       } else {
         w.locatie = pw.locatie || w.locatie;
@@ -385,8 +392,8 @@ async function haalPcOp(){
         // de ronde die op de pc actief is, wordt ook op de iPad gevolgd
         if (w.id === st.actief && pw.round && pw.round > st.nr) st.nr = pw.round;
         // de pc bepaalt de deelnemers; alleen iPad-schutters die nog niet op de pc staan, blijven staan
-        const eigen = (w.deelnemers || []).filter(k => String(k).startsWith('ipad-'));
-        w.deelnemers = [...new Set([...(pw.deelnemers || []), ...eigen])];
+        const eigen = arr(w.deelnemers).filter(k => String(k).startsWith('ipad-'));
+        w.deelnemers = [...new Set([...arr(pw.deelnemers), ...eigen])];
         w.vertrokken = pw.vertrokken || w.vertrokken || [];
       }
     });
