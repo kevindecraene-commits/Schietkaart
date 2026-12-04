@@ -383,7 +383,7 @@ async function haalPcOp(){
       if (!pw || !pw.naam) return;
       let w = st.wedstrijden.find(x => x.naam === pw.naam && x.datum === pw.datum);
       if (!w) {
-        w = { id: st.teller++, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: arr(pw.deelnemers), vertrokken: arr(pw.vertrokken), blad: {} };
+        w = { id: st.teller++, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: arr(pw.deelnemers), vertrokken: arr(pw.vertrokken), gevalideerd: !!pw.gevalideerd, blad: {} };
         st.wedstrijden.push(w);
       } else {
         w.locatie = pw.locatie || w.locatie;
@@ -395,6 +395,7 @@ async function haalPcOp(){
         const eigen = arr(w.deelnemers).filter(k => String(k).startsWith('ipad-'));
         w.deelnemers = [...new Set([...arr(pw.deelnemers), ...eigen])];
         w.vertrokken = pw.vertrokken || w.vertrokken || [];
+        w.gevalideerd = !!pw.gevalideerd;
       }
     });
     bewaar();
@@ -464,6 +465,7 @@ function verwijderUitWedstrijd(key){
 /* ---------- acties op het blad ---------- */
 function klikCel(key, soort, i){
   const w = curW();
+  if (w.gevalideerd) return;
   const r = rijData(w, st.nr, key);
   if (r.validated) return;
   const lijst = r[soort];
@@ -510,6 +512,7 @@ function verwerkFoto(e){
 }
 function vastZetten(key){
   const w = curW();
+  if (w.gevalideerd) return;
   rijData(w, st.nr, key).validated = true;
   const volgende = volgendeKey(w, key);
   bewaar();
@@ -617,7 +620,8 @@ function getMijnLocatie(){ return localStorage.getItem('schietkaart-locatie') ||
 function locatieLijst(){ return (st.locaties && st.locaties.length) ? st.locaties : ['Kast']; }
 function mijnWedstrijden(){
   const mijn = getMijnLocatie();
-  return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn);
+  // een buitenwedstrijd (locatie 'Buiten') is voor alle iPads zichtbaar
+  return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn || (w.locatie || 'Kast') === 'Buiten');
 }
 function openLocatie(){
   document.getElementById('locKeuze').innerHTML = locatieLijst().map(l => `<option ${l === getMijnLocatie() ? 'selected' : ''}>${esc(l)}</option>`).join('');
@@ -668,7 +672,7 @@ function render(){
     blokken.forEach(b => { html += `<th colspan="${b.n}">${b.label}</th>`; });
     html += '<th rowspan="2">Totaal</th><th rowspan="2"></th></tr>';
     html += '<tr>';
-    blokken.forEach(b => { for (let i = 0; i < b.n; i++) html += `<th class="${i % 3 === 0 ? 'groep' : ''}">${i + 1}</th>`; });
+    blokken.forEach(b => { for (let i = 0; i < b.n; i++) html += `<th class="${i % 3 === 0 && !kastWed(curW()) ? 'groep' : ''}">${i + 1}</th>`; });
     html += '</tr></thead><tbody>';
     w.deelnemers.forEach((key, ri) => {
       const r = rijData(w, st.nr, key);
@@ -681,7 +685,7 @@ function render(){
         for (let i = 0; i < b.n; i++) {
           const s = r[b.soort][i] || '';
           if (s === 'P') raak++;
-          html += `<td class="${i % 3 === 0 ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
+          html += `<td class="${i % 3 === 0 && !kastWed(curW()) ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt || w.gevalideerd ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
         }
       });
       html += `<td class="tot">${raak}</td>`;
@@ -718,7 +722,7 @@ window.addEventListener('resize', passRijenAan);
 window.addEventListener('orientationchange', () => setTimeout(passRijenAan, 200));
 
 /* ---------- koppelingen ---------- */
-document.getElementById('wedSelect').addEventListener('change', e => { st.actief = Number(e.target.value); st.nr = 1; bewaar(); });
+document.getElementById('wedSelect').addEventListener('change', e => { st.actief = Number(e.target.value); const nw = st.wedstrijden.find(x => x.id === st.actief); st.nr = nw ? (nw.round || 1) : 1; bewaar(); });
 document.getElementById('laadKnop').addEventListener('click', () => document.getElementById('laadIn').click());
 document.getElementById('locKnop').addEventListener('click', openLocatie);
 document.getElementById('ophaalKnop').addEventListener('click', async () => {
