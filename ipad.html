@@ -68,6 +68,8 @@ tr.gestopt td.naam button{color:#888}
 .cel:disabled{opacity:1}
 .vinkje{font-size:1.4rem;padding:10px 16px;min-height:50px;min-width:60px;background:#fff;color:var(--accent);border:2px solid var(--accent);border-radius:12px;font-weight:700}
 .toevoegen{margin-top:6px;flex:0 0 auto}
+.toevoegen.bodem{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:8px;border-top:1px solid var(--border)}
+.toevoegen.bodem .badge{margin-left:auto}
 
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}
 .mbox{background:#fff;border-radius:16px;padding:18px;width:min(460px,94vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.3)}
@@ -115,7 +117,7 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
     <div class="titel" id="titelTekst"></div>
   </div>
   <div id="tabelWrap"></div>
-  <div class="toevoegen"><button class="ghost" id="schutterKnop">+ Schutter kiezen</button></div>
+  <div class="toevoegen bodem"><button class="ghost" id="schutterKnop">+ Schutter kiezen</button><button class="ghost" id="rNieuw2">+ Nieuwe ronde</button><span class="badge" id="syncStatus2">Lokaal</span></div>
 <div class="banner" id="volgendeBanner" hidden></div>
 
 <div class="modal" id="koppelModal" hidden>
@@ -262,7 +264,7 @@ function stuurNaarFirebase(){
   fetch(`${FIREBASE_URL}/ipad.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) })
     .then(r => zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status)).catch(e => zetSync('Geen verbinding: ' + e.message));
 }
-function zetSync(t){ document.getElementById('syncStatus').textContent = t; }
+function zetSync(t){ document.getElementById('syncStatus').textContent = t; document.getElementById('syncStatus2').textContent = t; }
 let koppelOntgrendeld = false;
 async function hashWw(t){
   const enc = new TextEncoder().encode(t);
@@ -664,7 +666,7 @@ function render(){
   document.getElementById('geenWed').hidden = true;
   document.getElementById('blad').hidden = false;
   const m = maxVoor(w, st.nr);
-  document.getElementById('titelTekst').textContent = `${datumNL(w.datum)} · ${w.locatie || 'Kast'} · Ronde ${st.nr}`;
+  document.getElementById('titelTekst').textContent = `${w.naam} · ${datumNL(w.datum)} · ${w.locatie || 'Kast'} · Ronde ${st.nr}`;
   document.getElementById('rondeBadge').textContent = `Ronde ${st.nr} · ${m.groot} groot · ${m.klein} klein`;
 
   const blokken = [];
@@ -750,6 +752,7 @@ document.getElementById('smFoto').addEventListener('click', () => { const i = do
 document.getElementById('rVorige').addEventListener('click', () => { if (st.nr > 1) { st.nr--; bewaar(); } });
 document.getElementById('rVolgende').addEventListener('click', () => { if (curW()) { st.nr++; bewaar(); } });
 document.getElementById('rNieuw').addEventListener('click', nieuweRonde);
+document.getElementById('rNieuw2').addEventListener('click', nieuweRonde);
 document.getElementById('buksKnop').addEventListener('click', () => openBuks(false));
 document.getElementById('bgMin').addEventListener('click', () => wijzigAantal('groot', -1));
 document.getElementById('bgPlus').addEventListener('click', () => wijzigAantal('groot', 1));
