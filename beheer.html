@@ -6,6 +6,7 @@
 <title>Beheer Schietkaart</title>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f1ea;color:#222;margin:0;padding:16px}
 h1{font-size:1.4rem;color:#2e5e3e;margin:0 0 4px}
@@ -21,6 +22,9 @@ button.ghost{background:transparent;color:#2e5e3e;border:1px solid #2e5e3e}
 input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
 .fout{color:#b8412e;font-size:.9rem;word-break:break-word}
 .klein{color:#6b6b6b;font-size:.85rem}
+.grafieken{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;max-width:1000px}
+.grafieken .kaart{margin:0}
+canvas{max-height:260px}
 #login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
 #login .kaart{width:min(360px,92vw)}
 </style>
@@ -42,6 +46,12 @@ input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;
 <div class="kaart">
   <h2>Synchronisatie</h2>
   <div id="sync"><span class="klein">Laden…</span></div>
+</div>
+
+<div class="grafieken">
+  <div class="kaart"><h2>Minuten sinds laatste synchronisatie</h2><canvas id="gSync"></canvas></div>
+  <div class="kaart"><h2>Grootte van de gegevens</h2><canvas id="gGrootte"></canvas></div>
+  <div class="kaart"><h2>Wedstrijden</h2><canvas id="gWed"></canvas></div>
 </div>
 
 <div class="kaart">
@@ -98,6 +108,14 @@ function lamp(ts){
   const m = (Date.now() - ts) / 60000;
   return m < 15 ? 'groen' : m < 120 ? 'oranje' : 'rood';
 }
+const grafieken = {};
+function maakGrafiek(id, type, labels, data, kleuren, opties){
+  const ctx = document.getElementById(id);
+  if (grafieken[id]) { grafieken[id].data.labels = labels; grafieken[id].data.datasets[0].data = data; grafieken[id].update(); return; }
+  grafieken[id] = new Chart(ctx, { type, data: { labels, datasets: [{ data, backgroundColor: kleuren, borderWidth: 0 }] },
+    options: Object.assign({ responsive: true, plugins: { legend: { display: type === 'doughnut' } } }, opties || {}) });
+}
+function minuten(ts){ return ts ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : 0; }
 function rij(naam, waarde){ return `<div class="rij"><span>${naam}</span><span>${waarde}</span></div>`; }
 function apparaatBlok(naam, s){
   s = s || {};
@@ -115,6 +133,8 @@ async function ververs(){
   try {
     const [pc, ipad] = await Promise.all([ophalen('status/pc'), ophalen('status/ipad')]);
     document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + apparaatBlok('iPad', ipad.data);
+    maakGrafiek('gSync', 'bar', ['Pc', 'iPad'], [minuten((pc.data || {}).laatste), minuten((ipad.data || {}).laatste)],
+      ['#2e5e3e', '#1f6fb2'], { indexAxis: 'y', scales: { x: { title: { display: true, text: 'minuten' }, beginAtZero: true } } });
     const b = (pc.data || {});
     document.getElementById('backup').innerHTML =
       rij('Laatste back-up', leeftijd(b.backup))
@@ -135,6 +155,11 @@ async function telGegevens(){
     const ipadTekst = await (await fetch(await url('ipad'))).text();
     const ipadD = JSON.parse(ipadTekst);
     const open = (d) => (d.wedstrijden || []).filter(w => !w.gevalideerd).length;
+    const kb = (t) => Math.round(t.length / 1024);
+    maakGrafiek('gGrootte', 'bar', ['pc', 'iPad'], [kb(pcTekst), kb(ipadTekst)], ['#2e5e3e', '#1f6fb2'],
+      { scales: { y: { title: { display: true, text: 'KB' }, beginAtZero: true } } });
+    const gevalideerd = (pcD.wedstrijden || []).filter(w => w.gevalideerd).length;
+    maakGrafiek('gWed', 'doughnut', ['Afgesloten', 'Open'], [gevalideerd, open(pcD)], ['#6b6b6b', '#c47a12']);
     el.innerHTML = rij('Schutters (pc)', (pcD.roster || []).length)
       + rij('Wedstrijden (pc)', (pcD.wedstrijden || []).length)
       + rij('Niet afgesloten (pc)', open(pcD))
