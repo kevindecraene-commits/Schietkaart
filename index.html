@@ -251,6 +251,11 @@ body.sb td.tot{color:var(--accent)}
 .sb-beurt .sb-label{color:var(--accent)}
 .sb-beurt .sb-beurt-naam{color:var(--text)}
 .sb-beurt .sb-meta{color:var(--muted)}
+.sb-bomen{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 12px}
+.sb-boom{background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:12px 16px}
+.sb-boom .bl{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
+.sb-boom .bn{font-size:1.6rem;font-weight:700;color:var(--text);line-height:1.15}
+.sb-boom .bm{color:var(--muted);font-size:.95rem;margin-top:4px}
 .sb-podium{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px;align-items:end}
 .pod{background:var(--surface);border:2px solid var(--border);border-radius:18px;padding:16px 12px;text-align:center}
 .pod{transition:transform .2s ease,box-shadow .2s ease;cursor:default}
@@ -748,6 +753,7 @@ body.sb td.tot{color:var(--accent)}
   <div class="sb-kop"><img id="sbLogo" class="sb-logo" alt="Logo"><h1 class="sb-title" id="sbTitle"></h1></div>
   <select id="sbWedSelect" style="max-width:420px;margin-bottom:6px" aria-label="Wedstrijd voor het scorebord"></select>
   <div class="sb-sub" id="sbSub"></div>
+  <div class="sb-bomen" id="sbBomen" hidden></div>
   <div class="sb-beurt" id="sbBeurt"></div>
   <div class="sb-schiet" id="sbSchiet" hidden></div>
   <div id="sbVolgende" class="sb-volgende" hidden></div>
@@ -3848,11 +3854,12 @@ async function fotosOphalen(roster){
 }
 // Samenvoegen van alle iPads (één per boom). Van elke iPad telt alleen wat hij zelf heeft ingevuld.
 function mergeIpads(devs){
-  const roster = {}, weds = {};
+  const roster = {}, weds = {}, bomen = [];
   let beurt = null, ts = 0;
   devs.forEach(d => {
     ts = Math.max(ts, d.bijgewerkt || 0);
     if (!beurt && d.beurt) beurt = d.beurt;
+    if (d.beurt && d.beurt.naam) bomen.push({ boom: d.boom || 'onbekend', beurt: d.beurt });
     arr(d.roster).forEach(r => { if (r && r.key && !roster[r.key]) roster[r.key] = r; });
     arr(d.wedstrijden).forEach(w => {
       if (!w || !w.uid) return;
@@ -3869,7 +3876,7 @@ function mergeIpads(devs){
       });
     });
   });
-  return { roster: Object.values(roster), wedstrijden: Object.values(weds), beurt, bijgewerkt: ts };
+  return { roster: Object.values(roster), wedstrijden: Object.values(weds), beurt, bomen, bijgewerkt: ts };
 }
 let syncIpadTsPer = {};
 async function syncIpadOphalen(){
@@ -3889,6 +3896,7 @@ async function syncIpadOphalen(){
   }
   if (!devs.length) return false;
   const d = mergeIpads(devs);
+  window.bomBeurten = d.bomen || [];
   await fotosOphalen(d.roster || []);
   const s = syncIpadBinnenhalen(d);
   pasBeurtToe(d.beurt);
@@ -4481,13 +4489,26 @@ function renderScorebord(){
   if (!actief) actief = players.find(x => { const e = getE(w, x.id); return !e.validated.includes(e.round); }) || null;
   document.getElementById('sbBeurt').hidden = true;
 
+  // meerdere bomen tegelijk: een blok per boom met de schutter die daar aan de beurt is
+  const bomenNu = (!w.gevalideerd ? (window.bomBeurten || []) : []).filter(b => !b.beurt.uid || b.beurt.uid === w.uid);
+  const meerdere = bomenNu.length >= 2;
+  const sbBomen = document.getElementById('sbBomen');
+  sbBomen.hidden = !meerdere;
+  sbBomen.innerHTML = meerdere ? bomenNu.map(b => {
+    const p = players.find(x => x.name.trim().toLowerCase() === String(b.beurt.naam).trim().toLowerCase());
+    const e = p ? getE(w, p.id) : null;
+    const schoten = e ? e.shots.filter(s => s.round === b.beurt.nr).length : 0;
+    const pts = e ? roundPts(e, b.beurt.nr) : 0;
+    return `<div class="sb-boom"><div class="bl">Boom ${esc(String(b.boom))}</div><div class="bn">${esc(b.beurt.naam)}</div><div class="bm">Ronde ${b.beurt.nr} · ${schoten} schoten · ${pts} punten</div></div>`;
+  }).join('') : '';
+
   // volgende schutter: blijft in het midden staan tot de eerste schot van die schutter is ingevoerd
   {
     const nrV = w.round || 1;
     const spV = schietPid ? players.find(x => x.id === schietPid) : null;
     let kand = spV;
     if (!kand) kand = players.find(p => !getE(w, p.id).validated.includes(nrV)) || null;
-    const volgende = (kand && !w.gevalideerd && !getE(w, kand.id).validated.includes(nrV) && !getE(w, kand.id).shots.some(s => s.round === nrV)) ? kand : null;
+    const volgende = (!meerdere && kand && !w.gevalideerd && !getE(w, kand.id).validated.includes(nrV) && !getE(w, kand.id).shots.some(s => s.round === nrV)) ? kand : null;
     const vEl = document.getElementById('sbVolgende');
     if (vEl) {
       if (volgende) {
@@ -4500,7 +4521,7 @@ function renderScorebord(){
   // schietscherm: de schutter die nu schiet, met wat hij moet schieten en de telling
   const sp = schietPid ? players.find(x => x.id === schietPid) : null;
   const se = sp ? getE(w, sp.id) : null;
-  const schiet = !!(sp && !w.gevalideerd && !se.validated.includes(se.round));
+  const schiet = !!(sp && !meerdere && !w.gevalideerd && !se.validated.includes(se.round));
   document.getElementById('sbPodium').hidden = schiet;
   document.getElementById('sbKlassement').hidden = schiet;
   const schietEl = document.getElementById('sbSchiet');

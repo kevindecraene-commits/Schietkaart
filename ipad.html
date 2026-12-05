@@ -397,7 +397,7 @@ async function stuurNaarFirebase(){
   try {
     await fotosOmhoog(st.roster.map(r => ({ key: r.key, foto: r.foto || null, fotoVer: r.fotoVer || (r.foto ? (r.fotoVer = Date.now()) : 0) })));
     // de foto's gaan apart; in het hoofdbestand blijft alleen de versie staan
-    const kopie = { ...st, roster: st.roster.map(({ foto, ...rest }) => rest) };
+    const kopie = { ...st, boom: getMijnLocatie() || 'onbekend', roster: st.roster.map(({ foto, ...rest }) => rest) };
     const r = await fetch(`${await fbUrl(FIREBASE_URL, 'ipads/' + toestelId())}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
     zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status);
     if (r.ok) fbStatus({ laatste: Date.now(), staat: 'ok', fout: '' });
