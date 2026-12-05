@@ -468,7 +468,7 @@ async function wwWijzigen(){
 function openKoppelingen(){
   koppelOntgrendeld = false;
   document.getElementById('kopAdres').value = FIREBASE_URL;
-  document.getElementById('kopStatus').textContent = FIREBASE_URL ? 'Adres ingesteld.' : 'Nog geen adres ingesteld: alles blijft op dit apparaat.';
+  document.getElementById('kopStatus').textContent = (FIREBASE_URL ? 'Adres ingesteld.' : 'Nog geen adres ingesteld: alles blijft op dit apparaat.') + ' Toestel-code: ' + toestelId() + '.';
   document.getElementById('koppelModal').hidden = false;
   toonKopSlot();
 }
@@ -543,6 +543,14 @@ async function haalPcOp(){
     await fotosOphalen(d.roster || []);
     // de lijst met locaties (bomen en kasten) van de pc
     if (Array.isArray(d.locaties) && d.locaties.length) st.locaties = d.locaties;
+    // de pc bepaalt welke boom deze iPad is; de iPad kan dat dan zelf niet wijzigen
+    try {
+      const pcBoom = (d.ipadBomen || {})[toestelId()] || '';
+      if (pcBoom) {
+        localStorage.setItem('schietkaart-pcboom', pcBoom);
+        if (pcBoom !== getMijnLocatie()) { localStorage.setItem('schietkaart-locatie', pcBoom); st.actief = null; }
+      } else localStorage.removeItem('schietkaart-pcboom');
+    } catch (e) {}
     arr(d.roster).forEach(p => {
       if (!p || !p.key) return;
       let r0 = st.roster.find(x => x.key === p.key);
@@ -908,6 +916,7 @@ function mijnWedstrijden(){
   return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn || (w.locatie || 'Kast') === 'Buiten');
 }
 async function openLocatie(){
+  if (localStorage.getItem('schietkaart-pcboom')) { alert('Deze iPad is door de pc gekoppeld aan ' + localStorage.getItem('schietkaart-pcboom') + '. Dat wijzig je op de pc.'); return; }
   // de boom is pas te wijzigen met het beheerderswachtwoord; zonder wachtwoord blijft de boom gewoon vast
   if (getMijnLocatie()) {
     if (!localStorage.getItem('schietkaart-ww')) { alert('Stel eerst een beheerderswachtwoord in via Koppelingen. Zonder wachtwoord kan de boom niet gewijzigd worden.'); return; }

@@ -477,6 +477,11 @@ body.sb td.tot{color:var(--accent)}
 
 
     <div class="card" data-sub="beveiliging">
+      <h2>iPads koppelen aan een boom</h2>
+      <div class="meta">Kies per iPad de boom of kast waar die staat. De iPad kan die keuze dan zelf niet meer wijzigen. Een iPad verschijnt hier nadat hij één keer gesynchroniseerd heeft. De code van de iPad staat in Koppelingen op die iPad.</div>
+      <div id="ipadKoppelLijst" style="margin-top:8px"></div>
+    </div>
+    <div class="card" data-sub="beveiliging">
       <h2>Wachtwoord na validatie</h2>
       <div class="hint" id="wwInfo" style="margin-top:0"></div>
       <div class="row" style="margin-top:12px">
@@ -2421,6 +2426,7 @@ function applySub(){
 function renderInstellingen(){
   applySub();
   renderLocaties();
+  renderIpadKoppel();
   renderBackupInfo();
   renderWwInfo();
   document.getElementById('ptsRaak').value = pts.groot;
@@ -3892,9 +3898,10 @@ async function syncIpadOphalen(){
   const devs = [];
   for (const id of ids) {
     const d = await (await fetch(await fbUrl(SYNC_URL, `ipads/${id}`))).json();
-    if (d && d.bijgewerkt) { devs.push(d); syncIpadTsPer[id] = d.bijgewerkt; }
+    if (d && d.bijgewerkt) { d.id = id; devs.push(d); syncIpadTsPer[id] = d.bijgewerkt; }
   }
   if (!devs.length) return false;
+  bewaarIpadsGezien(devs);
   const d = mergeIpads(devs);
   window.bomBeurten = d.bomen || [];
   await fotosOphalen(d.roster || []);
@@ -3905,10 +3912,39 @@ async function syncIpadOphalen(){
   syncStatus(window.lastIpadMelding);
   return true;
 }
+// Welke iPad staat op welke boom: de pc kiest dat en stuurt het mee naar de iPads
+function getIpadBomen(){ try { return JSON.parse(localStorage.getItem('winbuck-ipadBomen') || '{}'); } catch (e) { return {}; } }
+function bewaarIpadBomen(m){ try { localStorage.setItem('winbuck-ipadBomen', JSON.stringify(m)); } catch (e) {} }
+function bewaarIpadsGezien(devs){
+  try { localStorage.setItem('winbuck-ipadsGezien', JSON.stringify(devs.filter(d => d.id).map(d => ({ id: d.id, boom: d.boom || 'onbekend', laatst: d.bijgewerkt || 0 })))); } catch (e) {}
+}
+function renderIpadKoppel(){
+  const el = document.getElementById('ipadKoppelLijst');
+  if (!el) return;
+  let gezien = [];
+  try { gezien = JSON.parse(localStorage.getItem('winbuck-ipadsGezien') || '[]'); } catch (e) {}
+  const koppel = getIpadBomen();
+  const ids = [...new Set([...gezien.map(g => g.id), ...Object.keys(koppel)])];
+  if (!ids.length) { el.innerHTML = '<div class="meta">Nog geen iPads gezien. Laat een iPad eerst synchroniseren.</div>'; return; }
+  const l = getLocaties();
+  el.innerHTML = ids.map(id => {
+    const g = gezien.find(x => x.id === id);
+    const info = g ? `laatst gezien ${new Date(g.laatst).toLocaleString('nl-BE')}, meldt boom ${g.boom}` : 'nog niet gezien';
+    const opties = '<option value="">— niet gekoppeld —</option>' + l.map(x => `<option value="${esc(x)}" ${koppel[id] === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    return `<div style="display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap"><code>${esc(id)}</code><select data-ipad="${esc(id)}" onchange="zetIpadBoom(this)">${opties}</select><span class="meta">${esc(info)}</span></div>`;
+  }).join('');
+}
+function zetIpadBoom(sel){
+  const m = getIpadBomen();
+  if (sel.value) m[sel.dataset.ipad] = sel.value; else delete m[sel.dataset.ipad];
+  bewaarIpadBomen(m);
+  syncPcUitsturen(true).catch(() => {});
+}
 async function syncPcUitsturen(force){
   await fotosOmhoog(players.map(p => ({ key: 'pc-' + p.id, foto: p.foto || null, fotoVer: p.fotoVer || (p.foto ? (p.fotoVer = Date.now()) : 0) })));
   const body = {
     locaties: getLocaties(),
+    ipadBomen: getIpadBomen(),
     roster: players.map(p => ({ key: 'pc-' + p.id, naam: p.name, fotoPos: p.fotoPos || null, fotoVer: p.fotoVer || 0 })),
     wedstrijden: wedstrijden.map(w => ({
       uid: w.uid, naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
