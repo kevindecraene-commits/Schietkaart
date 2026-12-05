@@ -907,7 +907,14 @@ function mijnWedstrijden(){
   // een buitenwedstrijd (locatie 'Buiten') is voor alle iPads zichtbaar
   return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn || (w.locatie || 'Kast') === 'Buiten');
 }
-function openLocatie(){
+async function openLocatie(){
+  // de boom is pas te wijzigen met het beheerderswachtwoord; zonder wachtwoord blijft de boom gewoon vast
+  if (getMijnLocatie()) {
+    if (!localStorage.getItem('schietkaart-ww')) { alert('Stel eerst een beheerderswachtwoord in via Koppelingen. Zonder wachtwoord kan de boom niet gewijzigd worden.'); return; }
+    const ww = prompt('Beheerderswachtwoord om de boom te wijzigen:');
+    if (ww === null) return;
+    if ((await hashWw(ww)) !== localStorage.getItem('schietkaart-ww')) { alert('Wachtwoord onjuist.'); return; }
+  }
   document.getElementById('locKeuze').innerHTML = locatieLijst().map(l => `<option ${l === getMijnLocatie() ? 'selected' : ''}>${esc(l)}</option>`).join('');
   document.getElementById('locModal').hidden = false;
 }
