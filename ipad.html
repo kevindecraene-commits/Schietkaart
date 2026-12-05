@@ -92,6 +92,10 @@ tr.gestopt td.naam button{color:#888}
 #schutterModal{align-items:flex-start;padding-top:10px}
 #schutterModal .mbox{max-height:none;margin-top:0;width:min(560px,96vw)}
 #schutterModal .lijst{max-height:30vh;flex:none}
+.fotoCirkel{display:inline-block;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#eee;margin:6px 0}
+.fotoCirkel img{width:100%;height:100%;object-fit:cover}
+label.sl{display:block;margin:8px 0;font-weight:700}
+input[type=range]{width:100%;height:36px}
 .lijst button{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:none;border-bottom:1px solid #eee;border-radius:0;padding:12px}
 .lijst button:hover{background:#f4f1ea}
 input.zoek{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;border-radius:10px}
@@ -119,6 +123,20 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
     <button class="ghost" id="laadKnop">📂 Van pc</button>
     <input type="file" id="laadIn" accept=".json,application/json" hidden>
 <input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
+<div class="modal" id="fotoModal" hidden>
+  <div class="mbox cijfers">
+    <h2 id="fotoTitel">Foto</h2>
+    <div style="text-align:center"><span class="fotoCirkel"><img id="fotoPrev" alt=""></span></div>
+    <label class="sl">Horizontaal <input type="range" id="fpX" min="0" max="100" oninput="zetFotoPos('x', this.value)"></label>
+    <label class="sl">Verticaal <input type="range" id="fpY" min="0" max="100" oninput="zetFotoPos('y', this.value)"></label>
+    <label class="sl">Zoom <input type="range" id="fpZ" min="100" max="300" oninput="zetFotoPos('z', this.value)"></label>
+    <div class="acties">
+      <button class="ghost" onclick="kiesFoto(fotoEditKey)">📷 Andere foto</button>
+      <button class="ghost" onclick="fotoMidden()">Midden</button>
+      <button onclick="sluitFoto()">✓ Klaar</button>
+    </div>
+  </div>
+</div>
   </div>
 </header>
 <div class="draai">Draai de iPad liggend voor het blad.</div>
@@ -422,11 +440,11 @@ async function haalPcOp(){
     arr(d.roster).forEach(p => {
       if (!p || !p.key) return;
       let r0 = st.roster.find(x => x.key === p.key);
-      if (r0) { r0.naam = p.naam; if (p.foto && !r0.foto) r0.foto = p.foto; return; }
+      if (r0) { r0.naam = p.naam; pasFotoToeIpad(r0, p); return; }
       // schutter die op de iPad is toegevoegd en nu op de pc staat: koppel de sleutels
       const loc = st.roster.find(x => String(x.key).startsWith('ipad-') && x.naam.trim().toLowerCase() === String(p.naam).trim().toLowerCase());
-      if (loc) { wisleutel(loc.key, p.key); loc.key = p.key; loc.naam = p.naam; if (p.foto && !loc.foto) loc.foto = p.foto; }
-      else st.roster.push({ key: p.key, naam: p.naam, foto: p.foto || undefined });
+      if (loc) { wisleutel(loc.key, p.key); loc.key = p.key; loc.naam = p.naam; pasFotoToeIpad(loc, p); }
+      else { const nr = { key: p.key, naam: p.naam }; pasFotoToeIpad(nr, p); st.roster.push(nr); }
     });
     // schutters die op de pc zijn verwijderd, verdwijnen ook hier
     const pcSleutels = new Set((d.roster || []).map(p => p.key));
@@ -483,12 +501,57 @@ function toonLijst(){
     ? lijst.map(r => {
         const op = gekozen.includes(r.key);
         const foto = r.foto
-          ? '<img src="' + r.foto + '" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover">'
+          ? '<span style="width:52px;height:52px;border-radius:50%;overflow:hidden;display:inline-block;flex:0 0 52px"><img src="' + r.foto + '" alt="" style="width:100%;height:100%;object-fit:cover;' + fotoStijl(r) + '"></span>'
           : '<span style="width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700">' + esc(initialen(r.naam)) + '</span>';
-        return '<div onclick="kiesSchutter(\'' + r.key + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer">' + foto + '<span style="font-size:1.15rem;font-weight:700;flex:1">' + esc(r.naam) + '</span>' + (op ? '<span class="klein">✓ op de lijst</span>' : '') + '</div>';
+        return '<div onclick="kiesSchutter(\'' + r.key + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer">' + foto + '<span style="font-size:1.15rem;font-weight:700;flex:1">' + esc(r.naam) + '</span>' + (op ? '<span class="klein">✓ op de lijst</span>' : '') + '<button class="stap" style="margin-left:auto;padding:8px 10px;font-size:1.1rem" onclick="event.stopPropagation();openFotoEdit(\'' + r.key + '\')" title="Foto bijstellen">📷</button></div>';
       }).join('')
     : '<div class="klein" style="padding:12px">Geen schutter gevonden. Typ de naam hieronder om een nieuwe toe te voegen.</div>';
 }
+// Foto bijstellen (horizontaal, verticaal, zoom), zoals op de pc
+let fotoEditKey = null;
+function fotoStijl(r){ const f = r.fotoPos || { x: 50, y: 50, z: 100 }; return `object-position:${f.x}% ${f.y}%;transform:scale(${f.z / 100})`; }
+function pasFotoToeIpad(r, p){
+  if (p.fotoVer && p.fotoVer > (r.fotoVer || 0)) {
+    if (p.foto) r.foto = p.foto; else delete r.foto;
+    if (p.fotoPos) r.fotoPos = p.fotoPos; else delete r.fotoPos;
+    r.fotoVer = p.fotoVer;
+  } else if (!p.fotoVer && p.foto && !r.foto) {
+    r.foto = p.foto;
+  }
+}
+function openFotoEdit(key){
+  const r = st.roster.find(x => x.key === key);
+  if (!r) return;
+  fotoEditKey = key;
+  document.getElementById('fotoTitel').textContent = 'Foto: ' + r.naam;
+  const f = r.fotoPos || { x: 50, y: 50, z: 100 };
+  document.getElementById('fpX').value = f.x;
+  document.getElementById('fpY').value = f.y;
+  document.getElementById('fpZ').value = f.z;
+  const img = document.getElementById('fotoPrev');
+  if (r.foto) { img.src = r.foto; img.hidden = false; img.setAttribute('style', fotoStijl(r)); }
+  else { img.hidden = true; }
+  document.getElementById('fotoModal').hidden = false;
+}
+function zetFotoPos(k, v){
+  const r = st.roster.find(x => x.key === fotoEditKey);
+  if (!r) return;
+  r.fotoPos = { x: 50, y: 50, z: 100, ...(r.fotoPos || {}) };
+  r.fotoPos[k] = Number(v);
+  r.fotoVer = Date.now();
+  document.getElementById('fotoPrev').setAttribute('style', fotoStijl(r));
+  bewaar();
+}
+function fotoMidden(){
+  const r = st.roster.find(x => x.key === fotoEditKey);
+  if (!r) return;
+  r.fotoPos = { x: 50, y: 50, z: 100 };
+  r.fotoVer = Date.now();
+  document.getElementById('fpX').value = 50; document.getElementById('fpY').value = 50; document.getElementById('fpZ').value = 100;
+  document.getElementById('fotoPrev').setAttribute('style', fotoStijl(r));
+  bewaar();
+}
+function sluitFoto(){ fotoEditKey = null; document.getElementById('fotoModal').hidden = true; toonLijst(); }
 function initialen(naam){ return String(naam).split(/\s+/).filter(Boolean).map(s => s[0]).join('').slice(0, 2).toUpperCase(); }
 function kiesSchutter(key){
   const w = curW();
@@ -508,7 +571,7 @@ function voegNieuweSchutter(){
   const bestaat = st.roster.find(r => r.naam.toLowerCase() === naam.toLowerCase());
   if (bestaat) { kiesSchutter(bestaat.key); return; }
   const r = { key: nieuweKey(), naam, nieuw: true };
-  if (pendingFoto) { r.foto = pendingFoto; pendingFoto = null; }
+  if (pendingFoto) { r.foto = pendingFoto; r.fotoVer = Date.now(); pendingFoto = null; }
   st.roster.push(r);
   kiesSchutter(r.key);
 }
@@ -587,7 +650,14 @@ function verwerkFoto(e){
         return;
       }
       const ro = st.roster.find(x => x.key === key);
-      if (ro) { ro.foto = c.toDataURL('image/jpeg', 0.85); bewaar(); }
+      if (ro) {
+        ro.foto = c.toDataURL('image/jpeg', 0.85);
+        ro.fotoPos = { x: 50, y: 50, z: 100 };
+        ro.fotoVer = Date.now();
+        bewaar();
+        if (fotoEditKey === key) openFotoEdit(key);
+        toonLijst();
+      }
     };
     img.src = r.result;
   };

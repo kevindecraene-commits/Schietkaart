@@ -1120,6 +1120,7 @@ function setFotoPos(k, v){
   if (!p) return;
   p.fotoPos = { x: 50, y: 50, z: 100, ...(p.fotoPos || {}) };
   p.fotoPos[k] = Number(v);
+  p.fotoVer = Date.now();
   const img = document.getElementById('fotoPreview');
   if (img) img.setAttribute('style', fotoStijl(p));
   saveAll();
@@ -1128,6 +1129,7 @@ function resetFotoPos(){
   const p = players.find(x => x.id === fotoEditId);
   if (!p) return;
   p.fotoPos = { x: 50, y: 50, z: 100 };
+  p.fotoVer = Date.now();
   saveAll();
   renderSpelerLijst();
 }
@@ -1182,6 +1184,7 @@ function onFotoChange(pid, input){
   resizeFoto(file).then(url => {
     p.foto = url;
     p.fotoPos = { x: 50, y: 50, z: 100 };
+    p.fotoVer = Date.now();
     fotoEditId = p.id;
     if (!saveAll()) alert('De foto kon niet worden opgeslagen (opslagruimte vol). Verwijder een andere foto en probeer opnieuw.');
     renderSpelerLijst();
@@ -1192,6 +1195,7 @@ function removeFoto(pid){
   if (!p) return;
   delete p.foto;
   delete p.fotoPos;
+  p.fotoVer = Date.now();
   if (fotoEditId === pid) fotoEditId = null;
   saveAll();
   renderSpelerLijst();
@@ -3715,6 +3719,16 @@ function arr(x){
   if (x && typeof x === 'object') return Object.values(x);
   return [];
 }
+// Foto: de nieuwste wijziging wint (pc of iPad)
+function pasFotoToe(p, r){
+  if (r.fotoVer && r.fotoVer > (p.fotoVer || 0)) {
+    if (r.foto) p.foto = r.foto; else delete p.foto;
+    if (r.fotoPos) p.fotoPos = r.fotoPos; else delete p.fotoPos;
+    p.fotoVer = r.fotoVer;
+  } else if (!r.fotoVer && r.foto && !p.foto) {
+    p.foto = r.foto;
+  }
+}
 function syncIpadBinnenhalen(d){
   const stat = { wed: 0, geen: 0, schoten: 0, onbekend: 0 };
   const sleutel = {};
@@ -3723,12 +3737,12 @@ function syncIpadBinnenhalen(d){
     if (String(r.key).startsWith('pc-')) {
       const pid = Number(String(r.key).slice(3));
       const p = players.find(x => x.id === pid);
-      if (p) { sleutel[r.key] = pid; if (r.foto && !p.foto) p.foto = r.foto; }
+      if (p) { sleutel[r.key] = pid; pasFotoToe(p, r); }
     } else {
       let p = players.find(x => x.name.trim().toLowerCase() === String(r.naam).trim().toLowerCase());
       if (!p) { p = { id: nextPlayerId++, name: r.naam }; players.push(p); }
       sleutel[r.key] = p.id;
-      if (r.foto && !p.foto) p.foto = r.foto;
+      pasFotoToe(p, r);
     }
   });
   arr(d.wedstrijden).forEach(iw => {
@@ -3793,7 +3807,7 @@ async function syncIpadOphalen(){
 async function syncPcUitsturen(force){
   const body = {
     locaties: getLocaties(),
-    roster: players.map(p => ({ key: 'pc-' + p.id, naam: p.name, foto: p.foto || null })),
+    roster: players.map(p => ({ key: 'pc-' + p.id, naam: p.name, foto: p.foto || null, fotoPos: p.fotoPos || null, fotoVer: p.fotoVer || 0 })),
     wedstrijden: wedstrijden.map(w => ({
       uid: w.uid, naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
       deelnemers: (w.deelnemers || players.map(p => p.id)).map(id => 'pc-' + id),
