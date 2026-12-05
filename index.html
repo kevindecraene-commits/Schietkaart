@@ -146,6 +146,9 @@ body.sb .sb-naamcel{gap:10px}
 .av-schiet{width:clamp(90px,22vh,200px);height:clamp(90px,22vh,200px);font-size:clamp(2rem,6vh,4rem)}
 .sb-schiet-naam{font-size:clamp(2rem,7vh,4.5rem);font-weight:800;color:var(--text);line-height:1.05;text-align:left}
 .sb-schiet-doel{font-size:clamp(4rem,20vh,11rem);font-weight:900;color:var(--accent);line-height:1;letter-spacing:.02em}
+/* schietscherm: foto groter, en de buk-aanduiding ongeveer de helft kleiner */
+body.sb .sb-schiet .av-schiet{width:clamp(150px,34vh,300px);height:clamp(150px,34vh,300px);font-size:clamp(2.6rem,9vh,5rem)}
+body.sb .sb-schiet .sb-schiet-doel{font-size:clamp(2rem,10vh,5.5rem)}
 .sb-schiet-sub{font-size:clamp(1.2rem,4vh,2.4rem);color:var(--text);margin-top:10px}
 .sb-schiet-stats{display:flex;justify-content:center;gap:clamp(24px,6vw,90px);margin-top:clamp(14px,4vh,48px)}
 .sb-schiet-stats span{display:block;font-size:clamp(3rem,13vh,8rem);font-weight:900;color:var(--text);line-height:1}
@@ -4012,8 +4015,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v138</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v138</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v139</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v139</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
