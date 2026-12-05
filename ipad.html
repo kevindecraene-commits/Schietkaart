@@ -360,6 +360,10 @@ function berekenBeurt(){
   if (!key) return null;
   return { uid: w.uid || null, nr: st.nr, naam: naamVan(key) };
 }
+async function fbStatus(velden){
+  if (!FIREBASE_URL || !fbIngelogd()) return;
+  try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad'), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(velden) }); } catch (e) {}
+}
 async function stuurNaarFirebase(){
   if (!FIREBASE_URL) { zetSync('Lokaal'); return; }
   if (!fbIngelogd()) { zetSync('Niet ingelogd'); return; }
@@ -372,7 +376,12 @@ async function stuurNaarFirebase(){
     const r = await fetch(`${await fbUrl(FIREBASE_URL, 'ipad')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
     if (r.ok) await fetch(`${await fbUrl(FIREBASE_URL, 'ipad-ts')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st.bijgewerkt) });
     zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status);
-  } catch (e) { zetSync('Geen verbinding: ' + e.message); }
+    if (r.ok) fbStatus({ laatste: Date.now(), staat: 'ok', fout: '' });
+    else fbStatus({ staat: 'fout', fout: 'HTTP ' + r.status, foutTijd: Date.now() });
+  } catch (e) {
+    zetSync('Geen verbinding: ' + e.message);
+    fbStatus({ staat: 'fout', fout: String(e.message).slice(0, 160), foutTijd: Date.now() });
+  }
 }
 function zetSync(t){ document.getElementById('syncStatus').textContent = t; document.getElementById('syncStatus2').textContent = t; }
 let koppelOntgrendeld = false;

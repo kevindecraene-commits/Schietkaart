@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beheer Schietkaart</title>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f1ea;color:#222;margin:0;padding:16px}
+h1{font-size:1.4rem;color:#2e5e3e;margin:0 0 4px}
+.sub{color:#6b6b6b;font-size:.9rem;margin-bottom:14px}
+.kaart{background:#fff;border:1px solid #d9d4c7;border-radius:12px;padding:14px;margin-bottom:12px;max-width:760px}
+.kaart h2{font-size:1.05rem;margin:0 0 8px}
+.rij{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #eee;font-size:.95rem}
+.rij:last-child{border-bottom:none}
+.lamp{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.groen{background:#2e8b4e}.oranje{background:#c47a12}.rood{background:#b8412e}.grijs{background:#999}
+button{font:inherit;padding:10px 14px;border:none;border-radius:8px;background:#2e5e3e;color:#fff;cursor:pointer;margin-top:6px}
+button.ghost{background:transparent;color:#2e5e3e;border:1px solid #2e5e3e}
+input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
+.fout{color:#b8412e;font-size:.9rem;word-break:break-word}
+.klein{color:#6b6b6b;font-size:.85rem}
+#login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+#login .kaart{width:min(360px,92vw)}
+</style>
+</head>
+<body>
+<h1>Beheer Schietkaart</h1>
+<div class="sub">Alleen-lezen overzicht. Hier wijzig je niets.</div>
+
+<div id="login">
+  <div class="kaart">
+    <h2>Inloggen</h2>
+    <input id="mail" type="email" placeholder="E-mailadres" autocomplete="username">
+    <input id="ww" type="password" placeholder="Wachtwoord" autocomplete="current-password">
+    <button onclick="inloggen()">Inloggen</button>
+    <div id="loginFout" class="fout"></div>
+  </div>
+</div>
+
+<div class="kaart">
+  <h2>Synchronisatie</h2>
+  <div id="sync"><span class="klein">Laden…</span></div>
+</div>
+
+<div class="kaart">
+  <h2>Back-up naar Drive</h2>
+  <div id="backup"><span class="klein">Laden…</span></div>
+</div>
+
+<div class="kaart">
+  <h2>Gegevens in de database</h2>
+  <div class="klein">Dit haalt de volledige gegevens op. Dat kost dataverbruik, dus doe het alleen als je het nodig hebt.</div>
+  <button class="ghost" onclick="telGegevens()">Gegevens tellen</button>
+  <div id="tellingen"></div>
+</div>
+
+<div class="kaart">
+  <h2>Verbruik</h2>
+  <div class="klein">Het exacte verbruik van Firebase zie je in de Firebase-console, onder Realtime Database > Gebruik. De gratis versie staat 10 GB downloads per maand toe.</div>
+  <button class="ghost" onclick="uitloggen()">Uitloggen</button>
+</div>
+
+<script>
+const CFG = {
+  apiKey: "AIzaSyDDhOH0kr6VZt7Od4s7e16D_apIZsgON4M",
+  authDomain: "schietkaart-rotem.firebaseapp.com",
+  databaseURL: "https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "schietkaart-rotem",
+  storageBucket: "schietkaart-rotem.firebasestorage.app",
+  messagingSenderId: "45957059420",
+  appId: "1:45957059420:web:52f6207fce5d474f316799"
+};
+const BASE = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m';
+firebase.initializeApp(CFG);
+const auth = firebase.auth();
+
+async function url(pad){
+  const t = await auth.currentUser.getIdToken();
+  return `${BASE}/${pad}.json?auth=${t}`;
+}
+async function ophalen(pad){
+  const r = await fetch(await url(pad));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return { data: await r.json(), grootte: 0 };
+}
+function leeftijd(ts){
+  if (!ts) return 'nooit';
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'zojuist';
+  if (m < 60) return m + ' min geleden';
+  const u = Math.floor(m / 60);
+  return u < 48 ? u + ' u geleden' : Math.floor(u / 24) + ' dagen geleden';
+}
+function lamp(ts){
+  if (!ts) return 'grijs';
+  const m = (Date.now() - ts) / 60000;
+  return m < 15 ? 'groen' : m < 120 ? 'oranje' : 'rood';
+}
+function rij(naam, waarde){ return `<div class="rij"><span>${naam}</span><span>${waarde}</span></div>`; }
+function apparaatBlok(naam, s){
+  s = s || {};
+  const staat = s.staat === 'fout' ? 'Fout' : s.staat === 'ok' ? 'In orde' : 'Onbekend';
+  const kleur = s.staat === 'fout' ? 'rood' : lamp(s.laatste);
+  return `<div style="margin-bottom:10px"><strong><span class="lamp ${kleur}"></span>${naam}</strong>`
+    + rij('Laatste synchronisatie', leeftijd(s.laatste))
+    + rij('Status', staat)
+    + (s.fout ? `<div class="fout">${s.fout}${s.foutTijd ? ' (' + leeftijd(s.foutTijd) + ')' : ''}</div>` : '')
+    + '</div>';
+}
+
+async function ververs(){
+  if (!auth.currentUser) return;
+  try {
+    const [pc, ipad] = await Promise.all([ophalen('status/pc'), ophalen('status/ipad')]);
+    document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + apparaatBlok('iPad', ipad.data);
+    const b = (pc.data || {});
+    document.getElementById('backup').innerHTML =
+      rij('Laatste back-up', leeftijd(b.backup))
+      + rij('Status', b.backupStatus === 'ok' ? 'In orde' : 'Onbekend')
+      + '<div class="klein">Er worden maximaal 20 back-ups bewaard in de map Schietkaart back-up.</div>';
+  } catch (e) {
+    document.getElementById('sync').innerHTML = '<div class="fout">Ophalen mislukt: ' + e.message + '</div>';
+  }
+}
+
+async function telGegevens(){
+  const el = document.getElementById('tellingen');
+  el.innerHTML = '<span class="klein">Bezig…</span>';
+  try {
+    const pc = await fetch(await url('pc'));
+    const pcTekst = await pc.text();
+    const pcD = JSON.parse(pcTekst);
+    const ipadTekst = await (await fetch(await url('ipad'))).text();
+    const ipadD = JSON.parse(ipadTekst);
+    const open = (d) => (d.wedstrijden || []).filter(w => !w.gevalideerd).length;
+    el.innerHTML = rij('Schutters (pc)', (pcD.roster || []).length)
+      + rij('Wedstrijden (pc)', (pcD.wedstrijden || []).length)
+      + rij('Niet afgesloten (pc)', open(pcD))
+      + rij('Schutters (iPad)', (ipadD.roster || []).length)
+      + rij('Wedstrijden (iPad)', (ipadD.wedstrijden || []).length)
+      + rij('Grootte pc-gegevens', (pcTekst.length / 1024).toFixed(0) + ' KB')
+      + rij('Grootte iPad-gegevens', (ipadTekst.length / 1024).toFixed(0) + ' KB');
+  } catch (e) { el.innerHTML = '<div class="fout">Tellen mislukt: ' + e.message + '</div>'; }
+}
+
+function inloggen(){
+  document.getElementById('loginFout').textContent = '';
+  auth.signInWithEmailAndPassword(document.getElementById('mail').value.trim(), document.getElementById('ww').value)
+    .catch(() => { document.getElementById('loginFout').textContent = 'Inloggen mislukt.'; });
+}
+function uitloggen(){ auth.signOut(); }
+
+auth.onAuthStateChanged(u => {
+  document.getElementById('login').style.display = u ? 'none' : 'flex';
+  if (u) ververs();
+});
+setInterval(ververs, 30000);
+</script>
+</body>
+</html>

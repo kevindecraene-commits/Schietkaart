@@ -3885,6 +3885,11 @@ async function syncPcUitsturen(force){
   syncLaatstGeschreven = tekst;
   return true;
 }
+// Korte statusmelding naar de database, zodat de beheerpagina kan zien hoe het gaat
+async function statusZet(velden){
+  if (!fbIngelogd()) return;
+  try { await fetch(await fbUrl(SYNC_URL, 'status/pc'), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(velden) }); } catch (e) {}
+}
 async function syncRonde(){
   if (!fbIngelogd()) { syncStatus('Niet ingelogd: log in om te synchroniseren'); return; }
   try {
@@ -3892,7 +3897,11 @@ async function syncRonde(){
     await syncPcUitsturen(false);
     if (ontvangen) { renderPunten(); }
     syncStatus(`Gesynchroniseerd om ${new Date().toLocaleTimeString('nl-BE')}` + (window.lastIpadMelding ? ' · ' + window.lastIpadMelding : ''));
-  } catch (e) { syncStatus('Synchroniseren mislukt: ' + (e && e.message ? e.message : 'onbekende fout') + '. Zie de uitleg hieronder.'); }
+    statusZet({ laatste: Date.now(), staat: 'ok', fout: '' });
+  } catch (e) {
+    syncStatus('Synchroniseren mislukt: ' + (e && e.message ? e.message : 'onbekende fout') + '. Zie de uitleg hieronder.');
+    statusZet({ staat: 'fout', fout: String((e && e.message) || 'onbekende fout').slice(0, 160), foutTijd: Date.now() });
+  }
 }
 document.getElementById('syncPcNu') && document.getElementById('syncPcNu').addEventListener('click', async () => {
   syncStatus('Bezig…');
@@ -3969,6 +3978,7 @@ async function gBackupNu(){
     if (!r.ok) throw new Error('uploaden mislukt (HTTP ' + r.status + ')');
     try { localStorage.setItem('winbuck-glaatst', String(Date.now())); } catch (e) {}
     gStatus('Back-up in Drive ✓ (' + new Date().toLocaleTimeString('nl-BE') + ')');
+    statusZet({ backup: Date.now(), backupStatus: 'ok' });
     await gOpschonen(map);
   } catch (e) { gStatus('Back-up mislukt: ' + e.message); }
 }
