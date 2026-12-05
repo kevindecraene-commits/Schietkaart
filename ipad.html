@@ -296,8 +296,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v65</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v65</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v66</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v66</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -625,10 +625,11 @@ async function haalPcOp(){
       const zichtbaar = arr(pw.deelnemers).filter(k => !ingedeeld || indeling[k] === getMijnLocatie());
       let w = pw.uid ? st.wedstrijden.find(x => x.uid === pw.uid) : null;
       if (!w) {
-        w = { id: st.teller++, uid: pw.uid, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: zichtbaar, vertrokken: arr(pw.vertrokken), gevalideerd: !!pw.gevalideerd, blad: {}, nr: pw.round || 1 };
+        w = { id: st.teller++, uid: pw.uid, naam: pw.naam, datum: pw.datum, locatie: pw.locatie || 'Kast', rondes: pw.rondes || {}, deelnemers: zichtbaar, vertrokken: arr(pw.vertrokken), gevalideerd: !!pw.gevalideerd, blad: {}, nr: pw.round || 1, kasten: pw.kasten || null };
         st.wedstrijden.push(w);
       } else {
         w.locatie = pw.locatie || w.locatie;
+        w.kasten = pw.kasten || w.kasten || null;
         // rondes van de pc (buks per ronde) komen door; de pc wint bij gelijke rondes
         w.rondes = { ...(w.rondes || {}), ...(pw.rondes || {}) };
         // de ronde die op de pc actief is, wordt ook op de iPad gevolgd
@@ -968,7 +969,14 @@ function mijnWedstrijden(){
   if (FIREBASE_URL && !localStorage.getItem('schietkaart-pcboom')) return [];
   const mijn = getMijnLocatie();
   // een buitenwedstrijd (locatie 'Buiten') is voor alle iPads zichtbaar
-  return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn || (w.locatie || 'Kast') === 'Buiten');
+  // een kastwedstrijd is zichtbaar voor de iPads van alle kasten van die wedstrijd
+  return st.wedstrijden.filter(w => {
+    if (!mijn) return true;
+    const loc = w.locatie || 'Kast';
+    if (loc === 'Buiten') return true;
+    if (loc.toLowerCase() !== 'kast') return loc === mijn;
+    return (Array.isArray(w.kasten) && w.kasten.length ? w.kasten : ['Kast']).includes(mijn);
+  });
 }
 async function openLocatie(){
   // met de pc (Firebase) bepaalt alleen de pc welke boom deze iPad is
@@ -999,7 +1007,7 @@ let actiefBekend = null; // wedstrijd waarvan het rondenummer al is overgenomen
 function render(){
   const w = curW();
   document.getElementById('kop').textContent = w ? w.naam : 'Schietkaart';
-  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v65';
+  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v66';
   const sel = document.getElementById('wedSelect');
   const lijstW = mijnWedstrijden();
   if (lijstW.length && !lijstW.find(x => x.id === st.actief)) st.actief = lijstW[0].id;
