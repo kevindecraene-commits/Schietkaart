@@ -291,8 +291,17 @@ function verwerkPcBestand(e){
 }
 
 /* ---------- Firebase (REST) ---------- */
+// Wie is aan de beurt op de iPad: de eerste schutter in de rij die nog niet vastgezet is voor de huidige ronde
+function berekenBeurt(){
+  const w = curW();
+  if (!w || w.gevalideerd || !(w.deelnemers || []).length) return null;
+  const key = w.deelnemers.find(k => !rijData(w, st.nr, k).validated && !isGestopt(w, k));
+  if (!key) return null;
+  return { uid: w.uid || null, nr: st.nr, naam: naamVan(key) };
+}
 function stuurNaarFirebase(){
   if (!FIREBASE_URL) { zetSync('Lokaal'); return; }
+  st.beurt = berekenBeurt();
   zetSync('Synchroniseren…');
   fetch(`${FIREBASE_URL}/ipad.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) })
     .then(r => zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status)).catch(e => zetSync('Geen verbinding: ' + e.message));

@@ -3765,6 +3765,18 @@ function syncIpadBinnenhalen(d){
   });
   return stat;
 }
+// De iPad bepaalt wie er aan de beurt is; de pc zet die schutter dan als schietschutter (scorebord)
+let laatsteBeurt = null;
+function pasBeurtToe(b){
+  if (!b || !b.naam) return;
+  const sleutel = JSON.stringify(b);
+  if (sleutel === laatsteBeurt) return;
+  laatsteBeurt = sleutel;
+  const w = curWed();
+  if (!w || w.gevalideerd || (b.uid && w.uid !== b.uid)) return;
+  const p = players.find(x => x.name.trim().toLowerCase() === String(b.naam).trim().toLowerCase());
+  if (p) { schietPid = p.id; }
+}
 async function syncIpadOphalen(){
   const r = await fetch(`${SYNC_URL}/ipad.json`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -3772,6 +3784,7 @@ async function syncIpadOphalen(){
   if (!d || !d.bijgewerkt || d.bijgewerkt <= syncIpadTs) return false;
   syncIpadTs = d.bijgewerkt;
   const s = syncIpadBinnenhalen(d);
+  pasBeurtToe(d.beurt);
   saveAll();
   window.lastIpadMelding = `iPad ontvangen: ${s.wed} wedstrijd(en), ${s.schoten} schoten, ${s.geen} niet op pc, ${s.onbekend} onbekend`;
   syncStatus(window.lastIpadMelding);
