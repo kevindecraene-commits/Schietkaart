@@ -3873,8 +3873,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v127</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v127</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v128</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v128</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4066,11 +4066,14 @@ async function syncIpadOphalen(){
 function getIpadBomen(){ try { return JSON.parse(localStorage.getItem('winbuck-ipadBomen') || '{}'); } catch (e) { return {}; } }
 function bewaarIpadBomen(m){ try { localStorage.setItem('winbuck-ipadBomen', JSON.stringify(m)); } catch (e) {} }
 function bewaarIpadsGezien(devs){
-  try { localStorage.setItem('winbuck-ipadsGezien', JSON.stringify(devs.filter(d => d.id).map(d => ({ id: d.id, boom: d.boom || 'onbekend', laatst: d.bijgewerkt || 0 })))); } catch (e) {}
+  try { localStorage.setItem('winbuck-ipadsGezien', JSON.stringify(devs.filter(d => d.id).map(d => ({ id: d.id, naam: d.naam || '', boom: d.boom || 'onbekend', laatst: d.bijgewerkt || 0 })))); } catch (e) {}
 }
 function renderIpadKoppel(){
   const el = document.getElementById('ipadKoppelLijst');
   if (!el) return;
+  // de kaart is alleen nodig bij meer dan één boom of kast
+  el.parentElement.hidden = getLocaties().length < 2;
+  if (el.parentElement.hidden) return;
   let gezien = [];
   try { gezien = JSON.parse(localStorage.getItem('winbuck-ipadsGezien') || '[]'); } catch (e) {}
   const koppel = getIpadBomen();
@@ -4081,7 +4084,7 @@ function renderIpadKoppel(){
     const g = gezien.find(x => x.id === id);
     const info = g ? `laatst gezien ${new Date(g.laatst).toLocaleString('nl-BE')}, meldt boom ${g.boom}` : 'nog niet gezien';
     const opties = '<option value="">— niet gekoppeld —</option>' + l.map(x => `<option value="${esc(x)}" ${koppel[id] === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
-    return `<div style="display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap"><code>${esc(id)}</code><select data-ipad="${esc(id)}" onchange="zetIpadBoom(this)">${opties}</select><span class="meta">${esc(info)}</span></div>`;
+    return `<div style="display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap"><b>${esc((g && g.naam) || 'iPad')}</b><code>${esc(id)}</code><select data-ipad="${esc(id)}" onchange="zetIpadBoom(this)">${opties}</select><span class="meta">${esc(info)}</span></div>`;
   }).join('');
 }
 function zetIpadBoom(sel){
