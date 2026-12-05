@@ -3879,7 +3879,23 @@ async function gBackupNu(){
     if (!r.ok) throw new Error('uploaden mislukt (HTTP ' + r.status + ')');
     try { localStorage.setItem('winbuck-glaatst', String(Date.now())); } catch (e) {}
     gStatus('Back-up in Drive ✓ (' + new Date().toLocaleTimeString('nl-BE') + ')');
+    await gOpschonen(map);
   } catch (e) { gStatus('Back-up mislukt: ' + e.message); }
+}
+// Houdt alleen de laatste GBEWAARD_AANTAL back-ups over; oudere back-ups uit deze map worden verwijderd
+const GBEWAARD_AANTAL = 20;
+async function gOpschonen(map){
+  try {
+    const q = "'" + map + "' in parents and name contains 'windbuksschieten-backup-' and trashed = false";
+    const r = await fetch('https://www.googleapis.com/drive/v3/files?pageSize=200&orderBy=createdTime%20desc&fields=files(id%2Cname%2CcreatedTime)&q=' + encodeURIComponent(q), {
+      headers: { Authorization: 'Bearer ' + gToken }
+    });
+    if (!r.ok) return;
+    const bestanden = (await r.json()).files || [];
+    for (const f of bestanden.slice(GBEWAARD_AANTAL)) {
+      await fetch('https://www.googleapis.com/drive/v3/files/' + f.id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + gToken } });
+    }
+  } catch (e) { /* opschonen mislukt: de back-up zelf is wel gelukt */ }
 }
 // Na elke wijziging een back-up plannen, 5 minuten later (als je met Drive verbonden bent)
 let gBackupTimer = null;
