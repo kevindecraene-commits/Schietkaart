@@ -36,7 +36,7 @@ canvas{max-height:260px}
 <div id="login">
   <div class="kaart">
     <h2>Inloggen</h2>
-    <input id="mail" type="email" placeholder="E-mailadres" autocomplete="username">
+    <input id="mail" type="text" placeholder="Gebruikersnaam" autocomplete="username">
     <input id="ww" type="password" placeholder="Wachtwoord" autocomplete="current-password">
     <button onclick="inloggen()">Inloggen</button>
     <div id="loginFout" class="fout"></div>
@@ -177,9 +177,15 @@ async function telGegevens(){
   } catch (e) { el.innerHTML = '<div class="fout">Tellen mislukt: ' + e.message + '</div>'; }
 }
 
+// gebruikersnaam wordt intern een adres; een echt e-mailadres blijft werken
+function loginAdres(invoer){
+  const t = String(invoer || '').trim();
+  if (t.includes('@')) return t;
+  return t.toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@schietkaart-rotem.app';
+}
 function inloggen(){
   document.getElementById('loginFout').textContent = '';
-  auth.signInWithEmailAndPassword(document.getElementById('mail').value.trim(), document.getElementById('ww').value)
+  auth.signInWithEmailAndPassword(loginAdres(document.getElementById('mail').value), document.getElementById('ww').value)
     .catch(() => { document.getElementById('loginFout').textContent = 'Inloggen mislukt.'; });
 }
 function uitloggen(){ auth.signOut(); }
