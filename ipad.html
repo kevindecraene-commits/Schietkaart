@@ -295,8 +295,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v76</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v76</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v77</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v77</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -684,6 +684,7 @@ function openSchutterKeuze(){
   document.getElementById('zoekVeld').hidden = false;
   document.getElementById('schutterLijst').hidden = false;
   if (!curW()) { alert('Maak eerst een wedstrijd aan.'); return; }
+  if (curW().gevalideerd) { alert('Deze wedstrijd is op de pc afgesloten. Er kunnen geen schutters meer bij.'); return; }
   document.getElementById('zoekVeld').value = '';
   document.getElementById('nieuwNaam').value = '';
   pendingFoto = null;
@@ -962,6 +963,7 @@ function annuleerBuks(){
 }
 function nieuweRonde(){
   if (!curW()) { alert('Maak eerst een wedstrijd aan.'); return; }
+  if (curW().gevalideerd) { alert('Deze wedstrijd is op de pc afgesloten. Er kunnen geen rondes meer bij.'); return; }
   if (st.nr >= 10) { alert('Maximaal 10 rondes.'); return; }
   st.nr++;
   openBuks(true);
@@ -1033,7 +1035,7 @@ let actiefBekend = null; // wedstrijd waarvan het rondenummer al is overgenomen
 function render(){
   const w = curW();
   document.getElementById('kop').textContent = w ? w.naam : 'Schietkaart';
-  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v76';
+  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v77';
   const sel = document.getElementById('wedSelect');
   const lijstW = mijnWedstrijden();
   if (lijstW.length && !lijstW.find(x => x.id === st.actief)) st.actief = lijstW[0].id;
@@ -1143,7 +1145,7 @@ document.getElementById('laadIn').addEventListener('change', verwerkPcBestand);
 document.getElementById('fotoIn').addEventListener('change', verwerkFoto);
 document.getElementById('smFoto').addEventListener('click', () => { const i = document.getElementById('fotoIn'); i.dataset.key = 'NEW'; i.click(); });
 document.getElementById('rVorige').addEventListener('click', () => { if (st.nr > 1) { st.nr--; bewaar(); } });
-document.getElementById('rVolgende').addEventListener('click', () => { if (curW()) { st.nr++; bewaar(); } });
+document.getElementById('rVolgende').addEventListener('click', () => { if (curW() && !curW().gevalideerd) { st.nr++; bewaar(); } });
 document.getElementById('rNieuw').addEventListener('click', nieuweRonde);
 document.getElementById('rNieuw2').addEventListener('click', nieuweRonde);
 document.getElementById('bmOk').addEventListener('click', bevestigBuks);
