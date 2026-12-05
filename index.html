@@ -3724,11 +3724,11 @@ const FB_CONFIG = {
 firebase.initializeApp(FB_CONFIG);
 const fbAuth = firebase.auth();
 function fbIngelogd(){ return !!fbAuth.currentUser; }
-async function fbUrl(base, pad){
+async function fbUrl(base, pad, extra){
   const u = fbAuth.currentUser;
   if (!u) throw new Error('Niet ingelogd');
   const t = await u.getIdToken();
-  return `${base}/${pad}.json?auth=${t}`;
+  return `${base}/${pad}.json?${extra ? extra + '&' : ''}auth=${t}`;
 }
 function fbLogin(){
   const m = document.getElementById('loginMail').value.trim();
@@ -3846,15 +3846,49 @@ async function fotosOphalen(roster){
   }
   fotoMapBewaar(FOTO_SEEN_KEY, gezien); fotoMapBewaar(FOTO_UP_KEY, up);
 }
+// Samenvoegen van alle iPads (één per boom). Van elke iPad telt alleen wat hij zelf heeft ingevuld.
+function mergeIpads(devs){
+  const roster = {}, weds = {};
+  let beurt = null, ts = 0;
+  devs.forEach(d => {
+    ts = Math.max(ts, d.bijgewerkt || 0);
+    if (!beurt && d.beurt) beurt = d.beurt;
+    arr(d.roster).forEach(r => { if (r && r.key && !roster[r.key]) roster[r.key] = r; });
+    arr(d.wedstrijden).forEach(w => {
+      if (!w || !w.uid) return;
+      const base = weds[w.uid] || (weds[w.uid] = { ...w, deelnemers: [], vertrokken: [], blad: {}, rondes: { ...(w.rondes || {}) } });
+      base.deelnemers = [...new Set([...base.deelnemers, ...arr(w.deelnemers)])];
+      base.vertrokken = [...new Set([...base.vertrokken, ...arr(w.vertrokken)])];
+      const eigen = new Set(arr((d.eigen || {})[w.uid]));
+      Object.entries(w.blad || {}).forEach(([nr, rijen]) => {
+        Object.entries(rijen || {}).forEach(([key, rij]) => {
+          if (!eigen.has(key)) return;
+          base.blad[nr] = base.blad[nr] || {};
+          base.blad[nr][key] = rij;
+        });
+      });
+    });
+  });
+  return { roster: Object.values(roster), wedstrijden: Object.values(weds), beurt, bijgewerkt: ts };
+}
+let syncIpadTsPer = {};
 async function syncIpadOphalen(){
-  // eerst alleen het tijdstip controleren; het volledige bestand pas ophalen als er iets nieuws is
-  const t = await (await fetch(`${await fbUrl(SYNC_URL, 'ipad-ts')}`)).json();
-  if (typeof t === 'number' && t <= syncIpadTs) return false;
-  const r = await fetch(`${await fbUrl(SYNC_URL, 'ipad')}`);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const d = await r.json();
-  if (!d || !d.bijgewerkt || d.bijgewerkt <= syncIpadTs) return false;
-  syncIpadTs = d.bijgewerkt;
+  // eerst per iPad alleen het tijdstip controleren; de volledige gegevens pas ophalen als er iets nieuws is
+  const lijst = await (await fetch(await fbUrl(SYNC_URL, 'ipads', 'shallow=true'))).json();
+  const ids = Object.keys(lijst || {});
+  let nieuw = false;
+  for (const id of ids) {
+    const t = await (await fetch(await fbUrl(SYNC_URL, `ipads/${id}/bijgewerkt`))).json();
+    if (typeof t === 'number' && t > (syncIpadTsPer[id] || 0)) nieuw = true;
+  }
+  if (!nieuw) return false;
+  const devs = [];
+  for (const id of ids) {
+    const d = await (await fetch(await fbUrl(SYNC_URL, `ipads/${id}`))).json();
+    if (d && d.bijgewerkt) { devs.push(d); syncIpadTsPer[id] = d.bijgewerkt; }
+  }
+  if (!devs.length) return false;
+  const d = mergeIpads(devs);
   await fotosOphalen(d.roster || []);
   const s = syncIpadBinnenhalen(d);
   pasBeurtToe(d.beurt);

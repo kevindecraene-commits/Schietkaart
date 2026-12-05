@@ -86,9 +86,9 @@ const BASE = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedataba
 firebase.initializeApp(CFG);
 const auth = firebase.auth();
 
-async function url(pad){
+async function url(pad, extra){
   const t = await auth.currentUser.getIdToken();
-  return `${BASE}/${pad}.json?auth=${t}`;
+  return `${BASE}/${pad}.json?${extra ? extra + '&' : ''}auth=${t}`;
 }
 async function ophalen(pad){
   const r = await fetch(await url(pad));
@@ -131,10 +131,14 @@ function apparaatBlok(naam, s){
 async function ververs(){
   if (!auth.currentUser) return;
   try {
-    const [pc, ipad] = await Promise.all([ophalen('status/pc'), ophalen('status/ipad')]);
-    document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + apparaatBlok('iPad', ipad.data);
-    maakGrafiek('gSync', 'bar', ['Pc', 'iPad'], [minuten((pc.data || {}).laatste), minuten((ipad.data || {}).laatste)],
-      ['#2e5e3e', '#1f6fb2'], { indexAxis: 'y', scales: { x: { title: { display: true, text: 'minuten' }, beginAtZero: true } } });
+    const pc = await ophalen('status/pc');
+    const sleutels = Object.keys((await ophalen('status')).data || {}).filter(k => k.startsWith('ipad-'));
+    const ipads = await Promise.all(sleutels.map(k => ophalen('status/' + k).then(r => ({ naam: 'iPad ' + ((r.data || {}).boom || k), data: r.data || {} }))));
+    document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + ipads.map(i => apparaatBlok(i.naam, i.data)).join('');
+    const labels = ['Pc', ...ipads.map(i => i.naam)];
+    const waarden = [minuten((pc.data || {}).laatste), ...ipads.map(i => minuten(i.data.laatste))];
+    maakGrafiek('gSync', 'bar', labels, waarden, labels.map((_, i) => i === 0 ? '#2e5e3e' : '#1f6fb2'),
+      { indexAxis: 'y', scales: { x: { title: { display: true, text: 'minuten' }, beginAtZero: true } } });
     const b = (pc.data || {});
     document.getElementById('backup').innerHTML =
       rij('Laatste back-up', leeftijd(b.backup))
@@ -152,19 +156,22 @@ async function telGegevens(){
     const pc = await fetch(await url('pc'));
     const pcTekst = await pc.text();
     const pcD = JSON.parse(pcTekst);
-    const ipadTekst = await (await fetch(await url('ipad'))).text();
-    const ipadD = JSON.parse(ipadTekst);
+    const ids = Object.keys(JSON.parse(await (await fetch(await url('ipads', 'shallow=true'))).text()) || {});
+    const ipadDs = [];
+    for (const id of ids) ipadDs.push(JSON.parse(await (await fetch(await url('ipads/' + id))).text()));
+    const ipadD = { roster: ipadDs.flatMap(d => d.roster || []), wedstrijden: ipadDs.flatMap(d => d.wedstrijden || []) };
+    const ipadTekst = JSON.stringify(ipadDs);
     const open = (d) => (d.wedstrijden || []).filter(w => !w.gevalideerd).length;
     const kb = (t) => Math.round(t.length / 1024);
-    maakGrafiek('gGrootte', 'bar', ['pc', 'iPad'], [kb(pcTekst), kb(ipadTekst)], ['#2e5e3e', '#1f6fb2'],
+    maakGrafiek('gGrootte', 'bar', ['pc', 'iPads'], [kb(pcTekst), kb(ipadTekst)], ['#2e5e3e', '#1f6fb2'],
       { scales: { y: { title: { display: true, text: 'KB' }, beginAtZero: true } } });
     const gevalideerd = (pcD.wedstrijden || []).filter(w => w.gevalideerd).length;
     maakGrafiek('gWed', 'doughnut', ['Afgesloten', 'Open'], [gevalideerd, open(pcD)], ['#6b6b6b', '#c47a12']);
     el.innerHTML = rij('Schutters (pc)', (pcD.roster || []).length)
       + rij('Wedstrijden (pc)', (pcD.wedstrijden || []).length)
       + rij('Niet afgesloten (pc)', open(pcD))
-      + rij('Schutters (iPad)', (ipadD.roster || []).length)
-      + rij('Wedstrijden (iPad)', (ipadD.wedstrijden || []).length)
+      + rij('iPads met gegevens', ids.length)
+      + rij('Wedstrijden (iPads)', (ipadD.wedstrijden || []).length)
       + rij('Grootte pc-gegevens', (pcTekst.length / 1024).toFixed(0) + ' KB')
       + rij('Grootte iPad-gegevens', (ipadTekst.length / 1024).toFixed(0) + ' KB');
   } catch (e) { el.innerHTML = '<div class="fout">Tellen mislukt: ' + e.message + '</div>'; }

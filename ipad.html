@@ -292,8 +292,33 @@ let pendingFoto = null; // foto die bij de nieuwe schutter hoort
 let schutterRijKey = null; // rij waarvoor de schutterkeuze geopend is (null = nieuwe rij)
 
 function laad(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+// Vaste id per iPad (elk toestel schrijft naar zijn eigen bestand)
+function toestelId(){
+  let id = null;
+  try { id = localStorage.getItem('schietkaart-toestel'); } catch (e) {}
+  if (!id) {
+    id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { localStorage.setItem('schietkaart-toestel', id); } catch (e) {}
+  }
+  return id;
+}
+// Bijhouden welke schutters dit toestel zelf heeft ingevuld, per wedstrijd
+function claimEigen(){
+  st.eigen = st.eigen || {};
+  st.wedstrijden.forEach(w => {
+    if (!w.uid || !w.blad) return;
+    Object.values(w.blad).forEach(rijen => Object.entries(rijen || {}).forEach(([key, rij]) => {
+      if (!rij) return;
+      const gebruikt = (rij.groot || []).length + (rij.klein || []).length > 0 || rij.validated;
+      if (!gebruikt) return;
+      const lijst = st.eigen[w.uid] = st.eigen[w.uid] || [];
+      if (!lijst.includes(key)) lijst.push(key);
+    }));
+  });
+}
 function bewaar(){
   st.bijgewerkt = Date.now();
+  claimEigen();
   try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
   stuurNaarFirebase();
   render();
@@ -362,7 +387,7 @@ function berekenBeurt(){
 }
 async function fbStatus(velden){
   if (!FIREBASE_URL || !fbIngelogd()) return;
-  try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad'), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(velden) }); } catch (e) {}
+  try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad-' + toestelId()), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...velden, boom: getMijnLocatie() || 'onbekend' }) }); } catch (e) {}
 }
 async function stuurNaarFirebase(){
   if (!FIREBASE_URL) { zetSync('Lokaal'); return; }
@@ -373,8 +398,7 @@ async function stuurNaarFirebase(){
     await fotosOmhoog(st.roster.map(r => ({ key: r.key, foto: r.foto || null, fotoVer: r.fotoVer || (r.foto ? (r.fotoVer = Date.now()) : 0) })));
     // de foto's gaan apart; in het hoofdbestand blijft alleen de versie staan
     const kopie = { ...st, roster: st.roster.map(({ foto, ...rest }) => rest) };
-    const r = await fetch(`${await fbUrl(FIREBASE_URL, 'ipad')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
-    if (r.ok) await fetch(`${await fbUrl(FIREBASE_URL, 'ipad-ts')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st.bijgewerkt) });
+    const r = await fetch(`${await fbUrl(FIREBASE_URL, 'ipads/' + toestelId())}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
     zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status);
     if (r.ok) fbStatus({ laatste: Date.now(), staat: 'ok', fout: '' });
     else fbStatus({ staat: 'fout', fout: 'HTTP ' + r.status, foutTijd: Date.now() });
