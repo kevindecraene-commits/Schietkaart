@@ -1648,6 +1648,7 @@ function validatePlayer(pid){
 let delOrder = [];          // volgorde van alle schutters in het venster
 let delChecked = new Set(); // welke schutters meedoen
 let delWid = null;
+let delIndeling = {};   // schutter -> boom of kast voor deze wedstrijd
 async function openDeelnemers(wid){
   const w = wedstrijden.find(x => x.id === wid);
   if (!w) return;
@@ -1656,6 +1657,7 @@ async function openDeelnemers(wid){
   delWid = wid;
   const huidig = w.deelnemers || players.map(p => p.id);
   delChecked = new Set(huidig);
+  delIndeling = { ...(w.indeling || {}) };
   delOrder = [...huidig, ...players.map(p => p.id).filter(id => !huidig.includes(id))];
   document.getElementById('modalBox').innerHTML = `
     <h2>Deelnemers en volgorde: ${esc(w.naam)}</h2>
@@ -1681,6 +1683,7 @@ function renderDelLijst(){
       <span class="del-nr">${i + 1}</span>
       ${avatarHTML(p)}
       <span class="del-naam">${esc(p.name)}</span>
+      <select style="min-width:120px" ${heeftSchoten(wedstrijden.find(x => x.id === delWid), id) ? 'disabled title="Heeft al schoten: niet meer te wijzigen"' : ''} onchange="zetIndeling(${id}, this.value)"><option value="">— boom/kast —</option>${getLocaties().map(l => `<option value="${esc(l)}" ${delIndeling[id] === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="ghost" onclick="moveDel(${id}, -1)" ${i === 0 ? 'disabled' : ''}>▲</button>
       <button class="ghost" onclick="moveDel(${id}, 1)" ${i === delOrder.length - 1 ? 'disabled' : ''}>▼</button>
       <input type="checkbox" style="width:20px;height:20px" ${delChecked.has(id) ? 'checked' : ''} onchange="toggleDel(${id}, this.checked)">
@@ -1715,6 +1718,9 @@ function dropDel(van, naar){
   delOrder.splice(j, 0, van);
   renderDelLijst();
 }
+function zetIndeling(pid, loc){
+  if (loc) delIndeling[pid] = loc; else delete delIndeling[pid];
+}
 function toggleDel(pid, aan){
   if (aan) delChecked.add(pid); else delChecked.delete(pid);
 }
@@ -1728,7 +1734,11 @@ function saveDeelnemers(wid){
   const ids = delOrder.filter(id => delChecked.has(id));
   const weg = participants(w).filter(p => !ids.includes(p.id) && heeftSchoten(w, p.id));
   if (weg.length && !confirm(`${weg.map(p => p.name).join(', ')} heeft/hebben al schoten in deze wedstrijd. Die blijven bewaard, maar telt/tellen niet meer mee. Doorgaan?`)) return;
+  const ind = {};
+  ids.forEach(id => { if (delIndeling[id]) ind[id] = delIndeling[id]; });
+  if (Object.keys(ind).length && ids.some(id => !ind[id]) && !confirm('Niet alle aangevinkte schutters hebben een boom of kast. Zij zien op geen enkele iPad de schietkaart. Doorgaan?')) return;
   w.deelnemers = ids;
+  w.indeling = ind;
   closeModal();
   saveAll();
   renderInstellingen();
@@ -3822,8 +3832,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v125</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v125</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v126</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v126</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4050,6 +4060,7 @@ async function syncPcUitsturen(force){
       uid: w.uid, naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
       deelnemers: (w.deelnemers || players.map(p => p.id)).map(id => 'pc-' + id),
       vertrokken: (w.vertrokken || []).map(id => 'pc-' + id),
+      indeling: Object.fromEntries(Object.entries(w.indeling || {}).map(([id, loc]) => ['pc-' + id, loc])),
       gevalideerd: !!w.gevalideerd,
       bomen: Array.isArray(w.bomen) ? w.bomen : []
     }))
