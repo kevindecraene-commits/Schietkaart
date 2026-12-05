@@ -329,12 +329,18 @@ function berekenBeurt(){
   if (!key) return null;
   return { uid: w.uid || null, nr: st.nr, naam: naamVan(key) };
 }
-function stuurNaarFirebase(){
+async function stuurNaarFirebase(){
   if (!FIREBASE_URL) { zetSync('Lokaal'); return; }
   st.beurt = berekenBeurt();
   zetSync('Synchroniseren…');
-  fetch(`${FIREBASE_URL}/ipad.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) })
-    .then(r => zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status)).catch(e => zetSync('Geen verbinding: ' + e.message));
+  try {
+    await fotosOmhoog(st.roster.map(r => ({ key: r.key, foto: r.foto || null, fotoVer: r.fotoVer || (r.foto ? (r.fotoVer = Date.now()) : 0) })));
+    // de foto's gaan apart; in het hoofdbestand blijft alleen de versie staan
+    const kopie = { ...st, roster: st.roster.map(({ foto, ...rest }) => rest) };
+    const r = await fetch(`${FIREBASE_URL}/ipad.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
+    if (r.ok) await fetch(`${FIREBASE_URL}/ipad-ts.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st.bijgewerkt) });
+    zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status);
+  } catch (e) { zetSync('Geen verbinding: ' + e.message); }
 }
 function zetSync(t){ document.getElementById('syncStatus').textContent = t; document.getElementById('syncStatus2').textContent = t; }
 let koppelOntgrendeld = false;
@@ -435,14 +441,41 @@ function wisleutel(oud, nieuw){
     });
   });
 }
+// Fotos apart synchroniseren: alleen wanneer ze gewijzigd zijn
+const FOTO_UP_KEY = 'schietkaart-fotoUp', FOTO_SEEN_KEY = 'schietkaart-fotoSeen';
+function fotoMap(k){ try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+function fotoMapBewaar(k, m){ try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} }
+async function fotosOmhoog(items){
+  const up = fotoMap(FOTO_UP_KEY);
+  for (const it of items) {
+    if (!it.fotoVer || (up[it.key] || 0) >= it.fotoVer) continue;
+    const antw = await fetch(`${FIREBASE_URL}/fotos/${it.key}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.foto || null) });
+    if (antw.ok) up[it.key] = it.fotoVer;
+  }
+  fotoMapBewaar(FOTO_UP_KEY, up);
+}
+async function fotosOphalen(roster){
+  const gezien = fotoMap(FOTO_SEEN_KEY), up = fotoMap(FOTO_UP_KEY);
+  for (const r of roster) {
+    if (!r || !r.key || !r.fotoVer || r.fotoVer <= (gezien[r.key] || 0)) continue;
+    const antw = await fetch(`${FIREBASE_URL}/fotos/${r.key}.json`);
+    if (!antw.ok) continue;
+    r.foto = (await antw.json()) || null;
+    gezien[r.key] = r.fotoVer; up[r.key] = r.fotoVer;
+  }
+  fotoMapBewaar(FOTO_SEEN_KEY, gezien); fotoMapBewaar(FOTO_UP_KEY, up);
+}
 async function haalPcOp(){
   if (!FIREBASE_URL) return;
   try {
+    const t = await (await fetch(`${FIREBASE_URL}/pc-ts.json`)).json();
+    if (typeof t === 'number' && t <= (st.pcTs || 0)) return;
     const r = await fetch(`${FIREBASE_URL}/pc.json`);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     if (!d || !d.bijgewerkt || d.bijgewerkt <= (st.pcTs || 0)) return;
     st.pcTs = d.bijgewerkt;
+    await fotosOphalen(d.roster || []);
     // de lijst met locaties (bomen en kasten) van de pc
     if (Array.isArray(d.locaties) && d.locaties.length) st.locaties = d.locaties;
     arr(d.roster).forEach(p => {
@@ -520,6 +553,7 @@ function toonLijst(){
 let fotoEditKey = null;
 function fotoStijl(r){ const f = r.fotoPos || { x: 50, y: 50, z: 100 }; return `object-position:${f.x}% ${f.y}%;transform:scale(${f.z / 100})`; }
 function pasFotoToeIpad(r, p){
+  if (!('foto' in p) && p.fotoVer) return; // foto niet opgehaald: laat de bestaande foto staan
   if (p.fotoVer && p.fotoVer > (r.fotoVer || 0)) {
     if (p.foto) r.foto = p.foto; else delete r.foto;
     if (p.fotoPos) r.fotoPos = p.fotoPos; else delete r.fotoPos;

@@ -3721,6 +3721,7 @@ function arr(x){
 }
 // Foto: de nieuwste wijziging wint (pc of iPad)
 function pasFotoToe(p, r){
+  if (!('foto' in r) && r.fotoVer) return; // foto niet opgehaald: laat de bestaande foto staan
   if (r.fotoVer && r.fotoVer > (p.fotoVer || 0)) {
     if (r.foto) p.foto = r.foto; else delete p.foto;
     if (r.fotoPos) p.fotoPos = r.fotoPos; else delete p.fotoPos;
@@ -3791,12 +3792,40 @@ function pasBeurtToe(b){
   const p = players.find(x => x.name.trim().toLowerCase() === String(b.naam).trim().toLowerCase());
   if (p) { schietPid = p.id; }
 }
+// Fotos apart synchroniseren: alleen wanneer ze gewijzigd zijn, zodat de gewone synchronisatie klein blijft
+const FOTO_UP_KEY = 'winbuck-fotoUp', FOTO_SEEN_KEY = 'winbuck-fotoSeen';
+function fotoMap(k){ try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+function fotoMapBewaar(k, m){ try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} }
+async function fotosOmhoog(items){
+  const up = fotoMap(FOTO_UP_KEY);
+  for (const it of items) {
+    if (!it.fotoVer || (up[it.key] || 0) >= it.fotoVer) continue;
+    const antw = await fetch(`${SYNC_URL}/fotos/${it.key}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.foto || null) });
+    if (antw.ok) up[it.key] = it.fotoVer;
+  }
+  fotoMapBewaar(FOTO_UP_KEY, up);
+}
+async function fotosOphalen(roster){
+  const gezien = fotoMap(FOTO_SEEN_KEY), up = fotoMap(FOTO_UP_KEY);
+  for (const r of roster) {
+    if (!r || !r.key || !r.fotoVer || r.fotoVer <= (gezien[r.key] || 0)) continue;
+    const antw = await fetch(`${SYNC_URL}/fotos/${r.key}.json`);
+    if (!antw.ok) continue;
+    r.foto = (await antw.json()) || null;
+    gezien[r.key] = r.fotoVer; up[r.key] = r.fotoVer;
+  }
+  fotoMapBewaar(FOTO_SEEN_KEY, gezien); fotoMapBewaar(FOTO_UP_KEY, up);
+}
 async function syncIpadOphalen(){
+  // eerst alleen het tijdstip controleren; het volledige bestand pas ophalen als er iets nieuws is
+  const t = await (await fetch(`${SYNC_URL}/ipad-ts.json`)).json();
+  if (typeof t === 'number' && t <= syncIpadTs) return false;
   const r = await fetch(`${SYNC_URL}/ipad.json`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const d = await r.json();
   if (!d || !d.bijgewerkt || d.bijgewerkt <= syncIpadTs) return false;
   syncIpadTs = d.bijgewerkt;
+  await fotosOphalen(d.roster || []);
   const s = syncIpadBinnenhalen(d);
   pasBeurtToe(d.beurt);
   saveAll();
@@ -3805,9 +3834,10 @@ async function syncIpadOphalen(){
   return true;
 }
 async function syncPcUitsturen(force){
+  await fotosOmhoog(players.map(p => ({ key: 'pc-' + p.id, foto: p.foto || null, fotoVer: p.fotoVer || (p.foto ? (p.fotoVer = Date.now()) : 0) })));
   const body = {
     locaties: getLocaties(),
-    roster: players.map(p => ({ key: 'pc-' + p.id, naam: p.name, foto: p.foto || null, fotoPos: p.fotoPos || null, fotoVer: p.fotoVer || 0 })),
+    roster: players.map(p => ({ key: 'pc-' + p.id, naam: p.name, fotoPos: p.fotoPos || null, fotoVer: p.fotoVer || 0 })),
     wedstrijden: wedstrijden.map(w => ({
       uid: w.uid, naam: w.naam, datum: w.datum, locatie: w.locatie || 'Kast', rondes: w.rondes || {}, round: w.round || 1,
       deelnemers: (w.deelnemers || players.map(p => p.id)).map(id => 'pc-' + id),
@@ -3818,8 +3848,10 @@ async function syncPcUitsturen(force){
   };
   const tekst = JSON.stringify(body);
   if (!force && tekst === syncLaatstGeschreven) return false;
-  const antw = await fetch(`${SYNC_URL}/pc.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, bijgewerkt: Date.now() }) });
+  const ts = Date.now();
+  const antw = await fetch(`${SYNC_URL}/pc.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, bijgewerkt: ts }) });
   if (!antw.ok) throw new Error(`schrijven HTTP ${antw.status}`);
+  await fetch(`${SYNC_URL}/pc-ts.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ts) });
   syncLaatstGeschreven = tekst;
   return true;
 }
