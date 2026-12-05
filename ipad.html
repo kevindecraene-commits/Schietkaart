@@ -71,6 +71,7 @@ tr.gestopt td.naam button{color:#888}
 .cel.p{color:var(--p)}
 .cel.x{color:var(--x)}
 .cel:disabled{opacity:1}
+.cel:disabled:not(.p):not(.x){background:#e4e1d8;color:#9a9a9a}
 .vinkje{font-size:1.4rem;padding:10px 16px;min-height:50px;min-width:60px;background:#fff;color:var(--accent);border:2px solid var(--accent);border-radius:12px;font-weight:700}
 .toevoegen{margin-top:6px;flex:0 0 auto}
 .toevoegen.bodem{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:8px;border-top:1px solid var(--border)}
@@ -295,8 +296,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v79</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v79</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v80</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v80</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -1037,7 +1038,7 @@ function render(){
   // op de pc afgesloten: openstaande schutter-, schot-, cijfer- of buks-kaarten sluiten
   if (w && w.gevalideerd) ['schotModal', 'cijferModal', 'schutterModal', 'buksModal'].forEach(id => { document.getElementById(id).hidden = true; });
   document.getElementById('kop').textContent = w ? w.naam : 'Schietkaart';
-  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v79';
+  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v80';
   const sel = document.getElementById('wedSelect');
   const lijstW = mijnWedstrijden();
   if (lijstW.length && !lijstW.find(x => x.id === st.actief)) st.actief = lijstW[0].id;
@@ -1071,6 +1072,8 @@ function render(){
   }
   document.getElementById('geenWed').hidden = true;
   document.getElementById('blad').hidden = false;
+  // alleen de schutter die nu aan de beurt is, kan vakjes invullen; de rest is grijs
+  const beurtKey = (w.deelnemers || []).find(k => !rijData(w, st.nr, k).validated && !isGestopt(w, k));
   const m = maxVoor(w, st.nr);
   document.getElementById('titelTekst').textContent = `${w.naam} · ${datumNL(w.datum)} · ${w.locatie || 'Kast'} · Ronde ${st.nr}`;
   document.getElementById('rondeBadge').textContent = `Ronde ${st.nr} · ${m.groot} groot · ${m.klein} klein`;
@@ -1104,7 +1107,7 @@ function render(){
         for (let i = 0; i < b.n; i++) {
           const s = r[b.soort][i] || '';
           if (s === 'P') raak++;
-          html += `<td class="${i % 3 === 0 && !kastWed(curW()) ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt || w.gevalideerd ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})" ondblclick="wijzigSchot('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
+          html += `<td class="${i % 3 === 0 && !kastWed(curW()) ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt || w.gevalideerd || key !== beurtKey ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})" ondblclick="wijzigSchot('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
         }
       });
       html += `<td class="tot">${raak}</td>`;
