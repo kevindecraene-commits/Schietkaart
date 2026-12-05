@@ -1239,7 +1239,7 @@ function getLocaties(){
     if (isBuiten(w)) bomenVan(w).forEach(b => { if (!bomen.includes(b.naam)) bomen.push(b.naam); });
     else kastenVan(w).forEach(k => { if (!kasten.includes(k.naam)) kasten.push(k.naam); });
   });
-  return [...(kasten.length ? kasten : ['Kast']), ...bomen];
+  return [...(kasten.length ? kasten : (bomen.length ? [] : ['Kast'])), ...bomen];
 }
 // kasten van een kastwedstrijd; zonder keuze is het één kast 'Kast'
 function kastenVan(w){
@@ -1291,7 +1291,44 @@ function bomenVan(w){
   }
   return w.bomen;
 }
+// de bomenpop-up dient ook voor de kasten van een kastwedstrijd (kastModus = id van die wedstrijd)
+let kastModus = null;
+function openKasten(wid){
+  const w = wedstrijden.find(x => x.id === wid);
+  if (!w || isBuiten(w)) return;
+  kastModus = wid;
+  document.querySelector('#bomenModal h2').textContent = 'Kasten van deze wedstrijd';
+  document.querySelector('#bomenModal .klein').textContent = 'Kastwedstrijd: tot 4 kasten. Geef elke kast een naam en vink aan welke kasten gebruikt worden.';
+  const huidig = kastenVan(w);
+  const rijen = [1, 2, 3, 4].map(i => huidig[i - 1] || { nr: i, naam: 'Kast ' + i, actief: i === 1 });
+  document.getElementById('bomenLijst').innerHTML = rijen.map(k => `
+    <div class="item" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #eee">
+      <span style="width:28px;font-weight:700">${k.nr}</span>
+      <input type="text" class="zoek" value="${esc(k.naam)}" style="flex:1">
+      <label class="meta" style="white-space:nowrap"><input type="checkbox" ${k.actief ? 'checked' : ''}> in gebruik</label>
+    </div>`).join('');
+  document.getElementById('bomenModal').hidden = false;
+}
+async function slaKastenOp(){
+  const w = wedstrijden.find(x => x.id === kastModus);
+  kastModus = null;
+  if (!w) return;
+  if (!(await afgeslotenOk(w, 'de kasten te wijzigen'))) return;
+  const actief = [...document.querySelectorAll('#bomenLijst .item')]
+    .filter(el => el.querySelector('input[type=checkbox]').checked)
+    .map((el, i) => ({ nr: i + 1, naam: el.querySelector('input[type=text]').value.trim() || ('Kast ' + (i + 1)), actief: true }));
+  if (!actief.length) { alert('Kies minstens één kast.'); return; }
+  w.kasten = actief;
+  document.getElementById('bomenModal').hidden = true;
+  saveAll();
+  renderPunten();
+  autoKoppelEnkel();
+  if (actieveBomen(w).length > 1) openIpadKoppelVenster();
+}
 function openBomen(){
+  kastModus = null;
+  document.querySelector('#bomenModal h2').textContent = 'Bomen van deze wedstrijd';
+  document.querySelector('#bomenModal .klein').textContent = 'Buitenwedstrijd: tot 10 bomen. Geef elke boom een naam en vink aan welke bomen gebruikt worden.';
   const w = curW();
   if (!w || !isBuiten(w)) { alert('Bomen zijn alleen nodig bij een buitenwedstrijd.'); return; }
   const lijst = bomenVan(w);
@@ -1348,6 +1385,7 @@ function slaIpadKoppelingOp(){
   syncPcUitsturen(true).catch(() => {});
 }
 async function slaBomenOp(){
+  if (kastModus) return slaKastenOp();
   const w = curW();
   if (!(await afgeslotenOk(w, 'de bomen te wijzigen'))) return;
   const lijst = bomenVan(w);
@@ -1426,6 +1464,7 @@ function renderWedBeheer(){
           <td>${w.gevalideerd ? '✓ afgesloten' : 'open'}</td>
           <td>
             <button class="ghost" onclick="openDeelnemers(${w.id})">👥 Deelnemers</button>
+            ${buiten ? '' : `<button class="ghost" onclick="openKasten(${w.id})">🏠 Kasten</button>`}
             ${w.gevalideerd
               ? `<button class="ghost" onclick="heropenWedId(${w.id})">↺ Heropenen</button>`
               : `<button onclick="afsluitenWed(${w.id})">✓ Afsluiten</button>`}
@@ -1723,20 +1762,38 @@ async function openDeelnemers(wid){
   delChecked = new Set(huidig);
   delIndeling = { ...(w.indeling || {}) };
   delOrder = [...huidig, ...players.map(p => p.id).filter(id => !huidig.includes(id))];
+  toonDeelStap1(w);
+}
+function toonDeelStap1(w){
+  const meerLocs = getLocaties().length >= 2;
   document.getElementById('modalBox').innerHTML = `
     <h2>Deelnemers en volgorde: ${esc(w.naam)}</h2>
     <p>Vink aan wie meedoet. De volgorde van deze lijst is de volgorde van de beurt. Sleep een schutter naar een andere plek, of gebruik ▲ en ▼.</p>
     <div id="delLijst" style="max-height:55vh;overflow:auto"></div>
-    <div id="delIndeel"></div>
     <div class="actions">
       <button class="ghost" onclick="closeModal()">Annuleren</button>
       <button class="ghost" onclick="alleDeelnemers(true)">Alles aanvinken</button>
       <button class="ghost" onclick="alleDeelnemers(false)">Alles uitvinken</button>
-      <button onclick="saveDeelnemers(${w.id})">Opslaan</button>
+      ${meerLocs ? `<button onclick="naarIndeling(${w.id})">Volgende: indeling</button>` : `<button onclick="saveDeelnemers(${w.id})">Opslaan</button>`}
     </div>`;
   renderDelLijst();
-  renderIndeel();
   document.getElementById('modal').hidden = false;
+}
+// tweede stap: na het bevestigen van de deelnemers de indeling per boom of kast
+function naarIndeling(wid){
+  const w = wedstrijden.find(x => x.id === wid);
+  if (!w) return;
+  if (!delChecked.size) { saveDeelnemers(wid); return; }
+  document.getElementById('modalBox').innerHTML = `
+    <h2>Indeling: ${esc(w.naam)}</h2>
+    <p>Sleep elke aangevinkte schutter naar de boom of kast waar hij of zij staat. Wie niets krijgt, ziet op geen enkele iPad de schietkaart.</p>
+    <div id="delIndeel"></div>
+    <div class="actions">
+      <button class="ghost" onclick="toonDeelStap1(wedstrijden.find(x => x.id === ${wid}))">← Terug</button>
+      <button class="ghost" onclick="closeModal()">Annuleren</button>
+      <button onclick="saveDeelnemers(${wid})">Opslaan</button>
+    </div>`;
+  renderIndeel();
 }
 function renderDelLijst(){
   const el = document.getElementById('delLijst');
@@ -3939,8 +3996,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v133</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v133</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v134</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v134</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
