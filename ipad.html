@@ -79,6 +79,10 @@ tr.gestopt td.naam button{color:#888}
 .rij .knoppen{display:flex;gap:8px;align-items:center}
 .bwaarde{min-width:96px;min-height:64px;font-size:1.8rem;font-weight:700;background:#fff;color:var(--ink);border:2px solid #cfc9b8;border-radius:12px;padding:8px 14px}
 .mbox.cijfers{width:min(420px,94vw)}
+.schotKeuzes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.schotKeuzes button{min-height:120px;font-size:3rem;font-weight:700;border-radius:16px;padding:0;color:#fff;border:none}
+.schotKeuzes button small{display:block;font-size:1rem;font-weight:400;opacity:.9}
+.schotP{background:var(--p)} .schotX{background:var(--x)}
 .cijGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}
 .cijGrid button{min-height:84px;font-size:2.2rem;font-weight:700;padding:0;border-radius:14px}
 .cijGrid button.nul{grid-column:2}
@@ -170,6 +174,21 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
     <h2 id="cijTitel">Aantal buks</h2>
     <div class="cijGrid" id="cijGrid"></div>
     <div class="acties"><button class="ghost" id="cijSluit">Sluiten</button></div>
+  </div>
+</div>
+
+<!-- schot kiezen: P of X -->
+<div class="modal" id="schotModal" hidden>
+  <div class="mbox cijfers">
+    <h2 id="schotTitel">Schot</h2>
+    <div class="schotKeuzes">
+      <button class="schotP" onclick="kiesSchot('P')">P<small>raak</small></button>
+      <button class="schotX" onclick="kiesSchot('X')">X<small>mis</small></button>
+    </div>
+    <div class="acties">
+      <button class="ghost" id="schotWis" onclick="kiesSchot('wis')" hidden>Laatste schot wissen</button>
+      <button class="ghost" onclick="sluitSchot()">Annuleren</button>
+    </div>
   </div>
 </div>
 
@@ -488,21 +507,47 @@ function verwijderUitWedstrijd(key){
 }
 
 /* ---------- acties op het blad ---------- */
+// Een tik op het eerstvolgende lege vakje opent de keuze P of X.
+// Een ingevuld schot verander je alleen met een dubbele tik, zodat dat niet per ongeluk gebeurt.
+let schotDoel = null;
 function klikCel(key, soort, i){
   const w = curW();
-  if (w.gevalideerd) return;
+  if (!w || w.gevalideerd) return;
   const r = rijData(w, st.nr, key);
   if (r.validated) return;
   const lijst = r[soort];
-  if (i < lijst.length) {
-    if (lijst[i] === 'P') lijst[i] = 'X';
-    else if (i === lijst.length - 1) lijst.pop();
-    else lijst[i] = 'P';
-  } else if (i === lijst.length && lijst.length < maxVoor(w, st.nr)[soort]) {
-    lijst.push('P');
-  }
+  if (i < lijst.length) return; // ingevuld: tik doet niets, zie dubbele tik
+  if (i === lijst.length && lijst.length < maxVoor(w, st.nr)[soort]) openSchotKeuze(key, soort, i, false);
+}
+function wijzigSchot(key, soort, i){
+  const w = curW();
+  if (!w || w.gevalideerd) return;
+  const r = rijData(w, st.nr, key);
+  if (r.validated || gestoptVoor(w, key)) return;
+  if (i < r[soort].length) openSchotKeuze(key, soort, i, true);
+}
+function gestoptVoor(w, key){ return typeof isGestopt === 'function' && isGestopt(w, key); }
+function openSchotKeuze(key, soort, i, wijzig){
+  schotDoel = { key, soort, i, wijzig };
+  const naam = naamVan(key);
+  document.getElementById('schotTitel').textContent = `${naam} · ${soort === 'groot' ? 'grote' : 'kleine'} buks, schot ${i + 1}`;
+  const lijst = rijData(curW(), st.nr, key)[soort];
+  const laatste = i === lijst.length - 1;
+  document.getElementById('schotWis').hidden = !(wijzig && laatste);
+  document.getElementById('schotModal').hidden = false;
+}
+function kiesSchot(waarde){
+  if (!schotDoel) return;
+  const w = curW();
+  const r = rijData(w, st.nr, schotDoel.key);
+  const lijst = r[schotDoel.soort];
+  if (waarde === 'wis') { if (schotDoel.i === lijst.length - 1) lijst.pop(); }
+  else if (schotDoel.i < lijst.length) lijst[schotDoel.i] = waarde;
+  else if (schotDoel.i === lijst.length) lijst.push(waarde);
+  sluitSchot();
   bewaar();
 }
+function sluitSchot(){ schotDoel = null; document.getElementById('schotModal').hidden = true; }
 // Foto van de schutter: verkleind en bij de schutter opgeslagen
 function kiesFoto(key){
   const i = document.getElementById('fotoIn');
@@ -735,7 +780,7 @@ function render(){
         for (let i = 0; i < b.n; i++) {
           const s = r[b.soort][i] || '';
           if (s === 'P') raak++;
-          html += `<td class="${i % 3 === 0 && !kastWed(curW()) ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt || w.gevalideerd ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
+          html += `<td class="${i % 3 === 0 && !kastWed(curW()) ? 'groep' : ''}"><button class="cel ${s === 'P' ? 'p' : s === 'X' ? 'x' : ''}" ${r.validated || gestopt || w.gevalideerd ? 'disabled' : ''} onclick="klikCel('${key}','${b.soort}',${i})" ondblclick="wijzigSchot('${key}','${b.soort}',${i})">${s || ''}</button></td>`;
         }
       });
       html += `<td class="tot">${raak}</td>`;
