@@ -77,6 +77,11 @@ tr.gestopt td.naam button{color:#888}
 .rij{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee;font-weight:700}
 .rij input{width:90px;padding:10px;font-size:1.3rem;text-align:center;border:1px solid #cfc9b8;border-radius:10px}
 .rij .knoppen{display:flex;gap:8px;align-items:center}
+.bwaarde{min-width:96px;min-height:64px;font-size:1.8rem;font-weight:700;background:#fff;color:var(--ink);border:2px solid #cfc9b8;border-radius:12px;padding:8px 14px}
+.mbox.cijfers{width:min(420px,94vw)}
+.cijGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}
+.cijGrid button{min-height:84px;font-size:2.2rem;font-weight:700;padding:0;border-radius:14px}
+.cijGrid button.nul{grid-column:2}
 .acties{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
 .lijst{overflow:auto;flex:1;border:1px solid #eee;border-radius:10px;margin:8px 0}
 .lijst button{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:none;border-bottom:1px solid #eee;border-radius:0;padding:12px}
@@ -147,15 +152,24 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
   <div class="mbox">
     <h2 id="bmTitel">Aantal buks</h2>
     <div class="rij"><span>Grote buks</span>
-      <div class="knoppen"><button class="stap" id="bgMin">−</button><input type="number" id="bgVal" min="0" max="60" inputmode="numeric"><button class="stap" id="bgPlus">+</button></div>
+      <input type="hidden" id="bgVal"><button class="bwaarde" id="bgKnop" onclick="openCijfers('groot')">0</button>
     </div>
     <div class="rij"><span>Kleine buks</span>
-      <div class="knoppen"><button class="stap" id="bkMin">−</button><input type="number" id="bkVal" min="0" max="60" inputmode="numeric"><button class="stap" id="bkPlus">+</button></div>
+      <input type="hidden" id="bkVal"><button class="bwaarde" id="bkKnop" onclick="openCijfers('klein')">0</button>
     </div>
     <div class="acties">
       <button class="ghost" id="bmAnnuleer">Annuleren</button>
       <button id="bmOk">✓ Bevestigen</button>
     </div>
+  </div>
+</div>
+
+<!-- cijferkeuze: tik een cijfer, het wordt meteen gekozen -->
+<div class="modal" id="cijferModal" hidden>
+  <div class="mbox cijfers">
+    <h2 id="cijTitel">Aantal buks</h2>
+    <div class="cijGrid" id="cijGrid"></div>
+    <div class="acties"><button class="ghost" id="cijSluit">Sluiten</button></div>
   </div>
 </div>
 
@@ -597,6 +611,8 @@ function openBuks(nieuw){
   document.getElementById('bmTitel').textContent = nieuw ? `Nieuwe ronde ${st.nr}: aantal buks` : `Ronde ${st.nr}: aantal buks`;
   document.getElementById('bgVal').value = m.groot;
   document.getElementById('bkVal').value = m.klein;
+  document.getElementById('bgKnop').textContent = m.groot;
+  document.getElementById('bkKnop').textContent = m.klein;
   document.getElementById('buksModal').hidden = false;
 }
 function sluitBuks(){ document.getElementById('buksModal').hidden = true; }
@@ -620,10 +636,31 @@ function nieuweRonde(){
   st.nr++;
   openBuks(true);
 }
-function wijzigAantal(soort, delta){
-  const v = document.getElementById(soort === 'groot' ? 'bgVal' : 'bkVal');
-  v.value = Math.max(0, Math.min(60, (parseInt(v.value, 10) || 0) + delta));
+let cijDoel = null;
+function openCijfers(soort){
+  cijDoel = soort;
+  document.getElementById('cijTitel').textContent = soort === 'groot' ? 'Grote buks' : 'Kleine buks';
+  document.getElementById('cijferModal').hidden = false;
 }
+function sluitCijfers(){ document.getElementById('cijferModal').hidden = true; }
+function kiesCijfer(n){
+  const soort = cijDoel || 'groot';
+  document.getElementById(soort === 'groot' ? 'bgVal' : 'bkVal').value = n;
+  document.getElementById(soort === 'groot' ? 'bgKnop' : 'bkKnop').textContent = n;
+  sluitCijfers();
+}
+function bouwCijfers(){
+  const g = document.getElementById('cijGrid');
+  [1,2,3,4,5,6,7,8,9,0].forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'ghost' + (n === 0 ? ' nul' : '');
+    b.textContent = n;
+    b.addEventListener('click', () => kiesCijfer(n));
+    g.appendChild(b);
+  });
+  document.getElementById('cijSluit').addEventListener('click', sluitCijfers);
+}
+bouwCijfers();
 
 /* ---------- weergave ---------- */
 // Locatie van deze iPad (alleen op dit apparaat bewaard)
@@ -754,10 +791,6 @@ document.getElementById('rVolgende').addEventListener('click', () => { if (curW(
 document.getElementById('rNieuw').addEventListener('click', nieuweRonde);
 document.getElementById('rNieuw2').addEventListener('click', nieuweRonde);
 document.getElementById('buksKnop').addEventListener('click', () => openBuks(false));
-document.getElementById('bgMin').addEventListener('click', () => wijzigAantal('groot', -1));
-document.getElementById('bgPlus').addEventListener('click', () => wijzigAantal('groot', 1));
-document.getElementById('bkMin').addEventListener('click', () => wijzigAantal('klein', -1));
-document.getElementById('bkPlus').addEventListener('click', () => wijzigAantal('klein', 1));
 document.getElementById('bmOk').addEventListener('click', bevestigBuks);
 document.getElementById('bmAnnuleer').addEventListener('click', annuleerBuks);
 document.getElementById('schutterKnop').addEventListener('click', () => { schutterRijKey = null; openSchutterKeuze(); });
