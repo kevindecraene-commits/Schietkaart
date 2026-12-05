@@ -88,6 +88,10 @@ tr.gestopt td.naam button{color:#888}
 .cijGrid button.nul{grid-column:2}
 .acties{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
 .lijst{overflow:auto;flex:1;border:1px solid #eee;border-radius:10px;margin:8px 0}
+/* schutterkeuze bovenaan het scherm, zodat het toetsenbord het niet verbergt */
+#schutterModal{align-items:flex-start;padding-top:10px}
+#schutterModal .mbox{max-height:none;margin-top:0;width:min(560px,96vw)}
+#schutterModal .lijst{max-height:30vh;flex:none}
 .lijst button{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:none;border-bottom:1px solid #eee;border-radius:0;padding:12px}
 .lijst button:hover{background:#f4f1ea}
 input.zoek{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;border-radius:10px}
