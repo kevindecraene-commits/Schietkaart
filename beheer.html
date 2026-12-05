@@ -85,6 +85,8 @@ const CFG = {
 const BASE = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m';
 firebase.initializeApp(CFG);
 const auth = firebase.auth();
+// alleen binnen de sessie: na het sluiten van de browser moet je opnieuw inloggen
+auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {});
 
 async function url(pad, extra){
   const t = await auth.currentUser.getIdToken();
