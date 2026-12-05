@@ -92,6 +92,14 @@ tr.gestopt td.naam button{color:#888}
 #schutterModal{align-items:flex-start;padding-top:10px}
 #schutterModal .mbox{max-height:none;margin-top:0;width:min(560px,96vw)}
 #schutterModal .lijst{max-height:30vh;flex:none}
+/* schutterlijst: alle rijen even hoog en in dezelfde kolommen */
+.rRij{display:grid;grid-template-columns:56px 1fr 130px 60px;align-items:center;gap:10px;min-height:68px;padding:6px 10px;border-bottom:1px solid #eee;cursor:pointer}
+.rFoto{width:56px;height:56px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:#eee}
+.rFoto img{width:100%;height:100%;object-fit:cover}
+.rIni{background:var(--accent);color:#fff;font-weight:700}
+.rNaam{font-size:1.15rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.rStatus{font-size:.85rem;color:var(--accent);font-weight:700;text-align:right;white-space:nowrap}
+.rFotoKnop{width:56px;height:48px;padding:0;font-size:1.3rem;display:flex;align-items:center;justify-content:center}
 .fotoCirkel{display:inline-block;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#eee;margin:6px 0}
 .fotoCirkel img{width:100%;height:100%;object-fit:cover}
 label.sl{display:block;margin:8px 0;font-weight:700}
@@ -501,9 +509,10 @@ function toonLijst(){
     ? lijst.map(r => {
         const op = gekozen.includes(r.key);
         const foto = r.foto
-          ? '<span style="width:52px;height:52px;border-radius:50%;overflow:hidden;display:inline-block;flex:0 0 52px"><img src="' + r.foto + '" alt="" style="width:100%;height:100%;object-fit:cover;' + fotoStijl(r) + '"></span>'
-          : '<span style="width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700">' + esc(initialen(r.naam)) + '</span>';
-        return '<div onclick="kiesSchutter(\'' + r.key + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer">' + foto + '<span style="font-size:1.15rem;font-weight:700;flex:1">' + esc(r.naam) + '</span>' + (op ? '<span class="klein">✓ op de lijst</span>' : '') + '<button class="stap" style="margin-left:auto;padding:8px 10px;font-size:1.1rem" onclick="event.stopPropagation();openFotoEdit(\'' + r.key + '\')" title="Foto bijstellen">📷</button></div>';
+          ? '<span class="rFoto"><img src="' + r.foto + '" alt="" style="' + fotoStijl(r) + '"></span>'
+          : '<span class="rFoto rIni">' + esc(initialen(r.naam)) + '</span>';
+        const status = op ? '<span class="rStatus">✓ op de lijst</span>' : '<span class="rStatus"></span>';
+        return '<div class="rRij" onclick="kiesSchutter(\'' + r.key + '\')">' + foto + '<span class="rNaam">' + esc(r.naam) + '</span>' + status + '<button class="stap rFotoKnop" onclick="event.stopPropagation();openFotoEdit(\'' + r.key + '\')" title="Foto bijstellen">📷</button></div>';
       }).join('')
     : '<div class="klein" style="padding:12px">Geen schutter gevonden. Typ de naam hieronder om een nieuwe toe te voegen.</div>';
 }
