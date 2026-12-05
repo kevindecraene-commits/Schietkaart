@@ -911,12 +911,20 @@ bouwCijfers();
 function getMijnLocatie(){ return localStorage.getItem('schietkaart-locatie') || ''; }
 function locatieLijst(){ return (st.locaties && st.locaties.length) ? st.locaties : ['Kast']; }
 function mijnWedstrijden(){
+  // een iPad zonder koppeling van de pc ziet geen wedstrijden
+  if (FIREBASE_URL && !localStorage.getItem('schietkaart-pcboom')) return [];
   const mijn = getMijnLocatie();
   // een buitenwedstrijd (locatie 'Buiten') is voor alle iPads zichtbaar
   return st.wedstrijden.filter(w => !mijn || (w.locatie || 'Kast') === mijn || (w.locatie || 'Kast') === 'Buiten');
 }
 async function openLocatie(){
-  if (localStorage.getItem('schietkaart-pcboom')) { alert('Deze iPad is door de pc gekoppeld aan ' + localStorage.getItem('schietkaart-pcboom') + '. Dat wijzig je op de pc.'); return; }
+  // met de pc (Firebase) bepaalt alleen de pc welke boom deze iPad is
+  if (FIREBASE_URL) {
+    const pcBoom = localStorage.getItem('schietkaart-pcboom');
+    if (pcBoom) alert('Deze iPad is door de pc gekoppeld aan ' + pcBoom + '. Dat wijzig je op de pc.');
+    else alert('Deze iPad is nog niet gekoppeld aan een boom. Kies op de pc de boom voor toestel-code ' + toestelId() + '. Die code staat in Koppelingen.');
+    return;
+  }
   // de boom is pas te wijzigen met het beheerderswachtwoord; zonder wachtwoord blijft de boom gewoon vast
   if (getMijnLocatie()) {
     if (!localStorage.getItem('schietkaart-ww')) { alert('Stel eerst een beheerderswachtwoord in via Koppelingen. Zonder wachtwoord kan de boom niet gewijzigd worden.'); return; }
