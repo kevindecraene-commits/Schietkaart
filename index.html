@@ -6,6 +6,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <title>Windbuksschieten – Koninklijke Schuttersvereniging Sint-Monulphus & Gondulphus</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
@@ -3710,6 +3712,34 @@ function renderStatVervolg(f){
 
 /* ---------- synchronisatie met de iPad (via Firebase) ---------- */
 const SYNC_URL = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m';
+const FB_CONFIG = {
+  apiKey: "AIzaSyDDhOH0kr6VZt7Od4s7e16D_apIZsgON4M",
+  authDomain: "schietkaart-rotem.firebaseapp.com",
+  databaseURL: "https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "schietkaart-rotem",
+  storageBucket: "schietkaart-rotem.firebasestorage.app",
+  messagingSenderId: "45957059420",
+  appId: "1:45957059420:web:52f6207fce5d474f316799"
+};
+firebase.initializeApp(FB_CONFIG);
+const fbAuth = firebase.auth();
+function fbIngelogd(){ return !!fbAuth.currentUser; }
+async function fbUrl(base, pad){
+  const u = fbAuth.currentUser;
+  if (!u) throw new Error('Niet ingelogd');
+  const t = await u.getIdToken();
+  return `${base}/${pad}.json?auth=${t}`;
+}
+function fbLogin(){
+  const m = document.getElementById('loginMail').value.trim();
+  const w = document.getElementById('loginWw').value;
+  document.getElementById('loginMeld').textContent = '';
+  fbAuth.signInWithEmailAndPassword(m, w).catch(e => { document.getElementById('loginMeld').textContent = 'Inloggen mislukt. Controleer e-mail en wachtwoord.'; });
+}
+const LOGIN_HTML = '<div id="loginModal" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999"><div style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="email" placeholder="E-mailadres" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div></div></div>';
+document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
+fbAuth.onAuthStateChanged(u => { document.getElementById('loginModal').hidden = !!u; });
+
 let syncIpadTs = 0;
 let syncLaatstGeschreven = '';
 function syncStatus(t){ const el = document.getElementById('syncPcStatus'); if (el) el.textContent = t; }
@@ -3800,7 +3830,7 @@ async function fotosOmhoog(items){
   const up = fotoMap(FOTO_UP_KEY);
   for (const it of items) {
     if (!it.fotoVer || (up[it.key] || 0) >= it.fotoVer) continue;
-    const antw = await fetch(`${SYNC_URL}/fotos/${it.key}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.foto || null) });
+    const antw = await fetch(`${await fbUrl(SYNC_URL, 'fotos/' + it.key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.foto || null) });
     if (antw.ok) up[it.key] = it.fotoVer;
   }
   fotoMapBewaar(FOTO_UP_KEY, up);
@@ -3809,7 +3839,7 @@ async function fotosOphalen(roster){
   const gezien = fotoMap(FOTO_SEEN_KEY), up = fotoMap(FOTO_UP_KEY);
   for (const r of roster) {
     if (!r || !r.key || !r.fotoVer || r.fotoVer <= (gezien[r.key] || 0)) continue;
-    const antw = await fetch(`${SYNC_URL}/fotos/${r.key}.json`);
+    const antw = await fetch(`${await fbUrl(SYNC_URL, 'fotos/' + r.key)}`);
     if (!antw.ok) continue;
     r.foto = (await antw.json()) || null;
     gezien[r.key] = r.fotoVer; up[r.key] = r.fotoVer;
@@ -3818,9 +3848,9 @@ async function fotosOphalen(roster){
 }
 async function syncIpadOphalen(){
   // eerst alleen het tijdstip controleren; het volledige bestand pas ophalen als er iets nieuws is
-  const t = await (await fetch(`${SYNC_URL}/ipad-ts.json`)).json();
+  const t = await (await fetch(`${await fbUrl(SYNC_URL, 'ipad-ts')}`)).json();
   if (typeof t === 'number' && t <= syncIpadTs) return false;
-  const r = await fetch(`${SYNC_URL}/ipad.json`);
+  const r = await fetch(`${await fbUrl(SYNC_URL, 'ipad')}`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const d = await r.json();
   if (!d || !d.bijgewerkt || d.bijgewerkt <= syncIpadTs) return false;
@@ -3849,13 +3879,14 @@ async function syncPcUitsturen(force){
   const tekst = JSON.stringify(body);
   if (!force && tekst === syncLaatstGeschreven) return false;
   const ts = Date.now();
-  const antw = await fetch(`${SYNC_URL}/pc.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, bijgewerkt: ts }) });
+  const antw = await fetch(`${await fbUrl(SYNC_URL, 'pc')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, bijgewerkt: ts }) });
   if (!antw.ok) throw new Error(`schrijven HTTP ${antw.status}`);
-  await fetch(`${SYNC_URL}/pc-ts.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ts) });
+  await fetch(`${await fbUrl(SYNC_URL, 'pc-ts')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ts) });
   syncLaatstGeschreven = tekst;
   return true;
 }
 async function syncRonde(){
+  if (!fbIngelogd()) { syncStatus('Niet ingelogd: log in om te synchroniseren'); return; }
   try {
     const ontvangen = await syncIpadOphalen();
     await syncPcUitsturen(false);

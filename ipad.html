@@ -112,8 +112,11 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
 .banner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--accent);color:#fff;border-radius:14px;padding:12px 20px;font-size:1.1rem;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:45;max-width:92vw;text-align:center}
 .banner b{font-size:1.3rem}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 </head>
 <body>
+
 <header>
   <h1 id="kop">Schietkaart</h1>
   <div class="bar">
@@ -253,6 +256,34 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
 // Firebase-adres: later invullen, dan komen de wijzigingen automatisch van en naar de pc.
 // Databaseadres van Schietkaart Rotem (Firebase Realtime Database, Europe-west1)
 let FIREBASE_URL = localStorage.getItem('schietkaart-firebase-v2') || 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m';
+const FB_CONFIG = {
+  apiKey: "AIzaSyDDhOH0kr6VZt7Od4s7e16D_apIZsgON4M",
+  authDomain: "schietkaart-rotem.firebaseapp.com",
+  databaseURL: "https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "schietkaart-rotem",
+  storageBucket: "schietkaart-rotem.firebasestorage.app",
+  messagingSenderId: "45957059420",
+  appId: "1:45957059420:web:52f6207fce5d474f316799"
+};
+firebase.initializeApp(FB_CONFIG);
+const fbAuth = firebase.auth();
+function fbIngelogd(){ return !!fbAuth.currentUser; }
+async function fbUrl(base, pad){
+  const u = fbAuth.currentUser;
+  if (!u) throw new Error('Niet ingelogd');
+  const t = await u.getIdToken();
+  return `${base}/${pad}.json?auth=${t}`;
+}
+function fbLogin(){
+  const m = document.getElementById('loginMail').value.trim();
+  const w = document.getElementById('loginWw').value;
+  document.getElementById('loginMeld').textContent = '';
+  fbAuth.signInWithEmailAndPassword(m, w).catch(e => { document.getElementById('loginMeld').textContent = 'Inloggen mislukt. Controleer e-mail en wachtwoord.'; });
+}
+const LOGIN_HTML = '<div id="loginModal" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999"><div style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="email" placeholder="E-mailadres" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div></div></div>';
+document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
+fbAuth.onAuthStateChanged(u => { document.getElementById('loginModal').hidden = !!u; });
+
 
 const KEY = 'schietkaart-ipad-v5';
 let st = laad() || { ver: '', roster: [], wedstrijden: [], actief: null, nr: 1, teller: 1, bijgewerkt: 0 };
@@ -331,14 +362,15 @@ function berekenBeurt(){
 }
 async function stuurNaarFirebase(){
   if (!FIREBASE_URL) { zetSync('Lokaal'); return; }
+  if (!fbIngelogd()) { zetSync('Niet ingelogd'); return; }
   st.beurt = berekenBeurt();
   zetSync('Synchroniseren…');
   try {
     await fotosOmhoog(st.roster.map(r => ({ key: r.key, foto: r.foto || null, fotoVer: r.fotoVer || (r.foto ? (r.fotoVer = Date.now()) : 0) })));
     // de foto's gaan apart; in het hoofdbestand blijft alleen de versie staan
     const kopie = { ...st, roster: st.roster.map(({ foto, ...rest }) => rest) };
-    const r = await fetch(`${FIREBASE_URL}/ipad.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
-    if (r.ok) await fetch(`${FIREBASE_URL}/ipad-ts.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st.bijgewerkt) });
+    const r = await fetch(`${await fbUrl(FIREBASE_URL, 'ipad')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kopie) });
+    if (r.ok) await fetch(`${await fbUrl(FIREBASE_URL, 'ipad-ts')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st.bijgewerkt) });
     zetSync(r.ok ? 'Gesynchroniseerd' : 'Fout: HTTP ' + r.status);
   } catch (e) { zetSync('Geen verbinding: ' + e.message); }
 }
@@ -449,7 +481,7 @@ async function fotosOmhoog(items){
   const up = fotoMap(FOTO_UP_KEY);
   for (const it of items) {
     if (!it.fotoVer || (up[it.key] || 0) >= it.fotoVer) continue;
-    const antw = await fetch(`${FIREBASE_URL}/fotos/${it.key}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.foto || null) });
+    const antw = await fetch(`${await fbUrl(FIREBASE_URL, 'fotos/' + it.key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.foto || null) });
     if (antw.ok) up[it.key] = it.fotoVer;
   }
   fotoMapBewaar(FOTO_UP_KEY, up);
@@ -458,7 +490,7 @@ async function fotosOphalen(roster){
   const gezien = fotoMap(FOTO_SEEN_KEY), up = fotoMap(FOTO_UP_KEY);
   for (const r of roster) {
     if (!r || !r.key || !r.fotoVer || r.fotoVer <= (gezien[r.key] || 0)) continue;
-    const antw = await fetch(`${FIREBASE_URL}/fotos/${r.key}.json`);
+    const antw = await fetch(`${await fbUrl(FIREBASE_URL, 'fotos/' + r.key)}`);
     if (!antw.ok) continue;
     r.foto = (await antw.json()) || null;
     gezien[r.key] = r.fotoVer; up[r.key] = r.fotoVer;
@@ -466,11 +498,11 @@ async function fotosOphalen(roster){
   fotoMapBewaar(FOTO_SEEN_KEY, gezien); fotoMapBewaar(FOTO_UP_KEY, up);
 }
 async function haalPcOp(){
-  if (!FIREBASE_URL) return;
+  if (!FIREBASE_URL || !fbIngelogd()) return;
   try {
-    const t = await (await fetch(`${FIREBASE_URL}/pc-ts.json`)).json();
+    const t = await (await fetch(`${await fbUrl(FIREBASE_URL, 'pc-ts')}`)).json();
     if (typeof t === 'number' && t <= (st.pcTs || 0)) return;
-    const r = await fetch(`${FIREBASE_URL}/pc.json`);
+    const r = await fetch(`${await fbUrl(FIREBASE_URL, 'pc')}`);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     if (!d || !d.bijgewerkt || d.bijgewerkt <= (st.pcTs || 0)) return;
