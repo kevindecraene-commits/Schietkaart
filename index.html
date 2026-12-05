@@ -135,6 +135,13 @@ body.sb .sb-naamcel{gap:10px}
 .sb-volgende .vfoto{display:flex;justify-content:center;margin-bottom:14px}
 .sb-volgende .vfoto .avatar{width:clamp(110px,26vh,240px);height:clamp(110px,26vh,240px);font-size:clamp(2rem,6vh,4rem)}
 .sb-schiet .sb-label{font-size:clamp(1rem,2.6vh,1.6rem);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.sb-cel-rij{margin:clamp(6px,1.5vh,14px) 0}
+.sb-cel-rij small{display:block;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-size:clamp(.8rem,2vh,1.1rem)}
+.sb-cel-wrap{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px}
+.sb-cel{display:inline-flex;align-items:center;justify-content:center;width:clamp(44px,8vh,76px);height:clamp(44px,8vh,76px);border:2px solid var(--border);border-radius:12px;font-size:clamp(1.4rem,4vh,2.4rem);font-weight:800;background:var(--surface);color:var(--text)}
+.sb-cel.p{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.sb-cel.x{border-color:#b8412e;color:#b8412e}
+.sb-cel.nu{border:3px solid var(--accent);box-shadow:0 0 0 4px rgba(127,127,127,.2)}
 .sb-schiet-naamrij{display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,40px);margin-bottom:clamp(8px,2.5vh,28px)}
 .av-schiet{width:clamp(90px,22vh,200px);height:clamp(90px,22vh,200px);font-size:clamp(2rem,6vh,4rem)}
 .sb-schiet-naam{font-size:clamp(2rem,7vh,4.5rem);font-weight:800;color:var(--text);line-height:1.05;text-align:left}
@@ -4001,8 +4008,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v135</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v135</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v136</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v136</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4722,6 +4729,17 @@ function fitScorebord(n){
   sec.style.setProperty('--sb-pad', pad + 'px');
   sec.style.setProperty('--sb-av', av + 'px');
 }
+// de schoten van deze ronde als P of X, zoals op de iPad; het eerstvolgende schot is omlijnd
+function schietCellen(e, soort, n){
+  if (!n) return '';
+  const schoten = e.shots.filter(s => s.round === e.round && s.size === soort);
+  const cellen = Array.from({ length: n }, (_, i) => {
+    const s = schoten[i];
+    const klasse = s ? (s.hit ? 'p' : 'x') : (i === schoten.length ? 'nu' : '');
+    return `<span class="sb-cel ${klasse}">${s ? (s.hit ? 'P' : 'X') : ''}</span>`;
+  }).join('');
+  return `<div class="sb-cel-rij"><small>${soort === 'groot' ? 'Grote buks' : 'Kleine buks'}</small><div class="sb-cel-wrap">${cellen}</div></div>`;
+}
 function schietHTML(w, p, e){
   const r = (w.rondes || {})[e.round];
   const gU = e.shots.filter(s => s.round === e.round && s.size === 'groot').length;
@@ -4752,9 +4770,9 @@ function schietHTML(w, p, e){
     </div>
     <div class="sb-schiet-doel">${doel}</div>
     <div class="sb-schiet-sub">${sub}</div>
+    ${schietCellen(e, 'groot', r ? r.groot : 0)}
+    ${schietCellen(e, 'klein', r ? r.klein : 0)}
     <div class="sb-schiet-stats">
-      <div><span>${gU + kU}</span><small>van ${max} geschoten</small></div>
-      <div><span>${geraakt}</span><small>geraakt</small></div>
       <div><span>${fmt(roundPts(e, e.round))}</span><small>punten</small></div>
     </div>`;
 }
