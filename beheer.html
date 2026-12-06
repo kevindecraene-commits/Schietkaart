@@ -8,30 +8,42 @@
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f1ea;color:#222;margin:0;padding:16px}
-h1{font-size:1.4rem;color:#2e5e3e;margin:0 0 4px}
-.sub{color:#6b6b6b;font-size:.9rem;margin-bottom:14px}
-.kaart{background:#fff;border:1px solid #d9d4c7;border-radius:12px;padding:14px;margin-bottom:12px;max-width:760px}
-.kaart h2{font-size:1.05rem;margin:0 0 8px}
-.rij{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #eee;font-size:.95rem}
+:root{--groen:#2e5e3e;--blauw:#1f6fb2;--tekst:#222;--muted:#6b6b6b;--rand:#d9d4c7}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f1ea;color:var(--tekst);margin:0;padding:clamp(12px,2vw,24px)}
+.kop{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;max-width:1100px;margin:0 auto 16px;padding-bottom:12px;border-bottom:2px solid var(--rand)}
+h1{font-size:1.5rem;color:var(--groen);margin:0}
+.sub{color:var(--muted);font-size:.9rem;margin-top:2px}
+.acties{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+main.raster{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.kaart{background:#fff;border:1px solid var(--rand);border-radius:12px;padding:16px;min-width:0}
+.kaart.breed{grid-column:1/-1}
+.kaart h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:700}
+.kaart h3{font-size:.9rem;margin:0 0 6px}
+.grafieken-rij{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.grafieken-rij > div{min-width:0}
+canvas{max-height:240px}
+.rij{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #eee;font-size:.95rem}
 .rij:last-child{border-bottom:none}
+.apparaat{padding:10px 0;border-bottom:1px solid #eee}
+.apparaat:last-child{border-bottom:none}
+.apparaat strong{display:block;margin-bottom:2px;font-size:1rem}
 .lamp{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .groen{background:#2e8b4e}.oranje{background:#c47a12}.rood{background:#b8412e}.grijs{background:#999}
-button{font:inherit;padding:10px 14px;border:none;border-radius:8px;background:#2e5e3e;color:#fff;cursor:pointer;margin-top:6px}
-button.ghost{background:transparent;color:#2e5e3e;border:1px solid #2e5e3e}
+button{font:inherit;padding:9px 14px;border:none;border-radius:8px;background:var(--groen);color:#fff;cursor:pointer;margin-top:6px}
+button.ghost{background:#fff;color:var(--groen);border:1px solid var(--groen)}
 input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
-.fout{color:#b8412e;font-size:.9rem;word-break:break-word}
-.klein{color:#6b6b6b;font-size:.85rem}
-.grafieken{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;max-width:1000px}
-.grafieken .kaart{margin:0}
-canvas{max-height:260px}
-#login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+.fout{color:#b8412e;font-size:.9rem;word-break:break-word;margin-top:4px}
+.klein{color:var(--muted);font-size:.85rem;line-height:1.4}
+#login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #login .kaart{width:min(360px,92vw)}
 </style>
 </head>
 <body>
-<h1>Beheer Schietkaart</h1>
-<div class="sub">Alleen-lezen overzicht. Hier wijzig je niets.</div>
+<header class="kop">
+  <div><h1>Beheer Schietkaart</h1><div class="sub">Alleen-lezen overzicht · hier wijzig je niets</div></div>
+  <div class="acties"><span id="bijgewerkt" class="klein"></span><button class="ghost" onclick="ververs()">↻ Verversen</button><button class="ghost" onclick="uitloggen()">Uitloggen</button></div>
+</header>
 
 <div id="login">
   <div class="kaart">
@@ -43,34 +55,38 @@ canvas{max-height:260px}
   </div>
 </div>
 
-<div class="kaart">
-  <h2>Synchronisatie</h2>
-  <div id="sync"><span class="klein">Laden…</span></div>
-</div>
+<main class="raster">
+  <section class="kaart breed">
+    <h2>Synchronisatie</h2>
+    <div id="sync"><span class="klein">Laden…</span></div>
+  </section>
 
-<div class="grafieken">
-  <div class="kaart"><h2>Minuten sinds laatste synchronisatie</h2><canvas id="gSync"></canvas></div>
-  <div class="kaart"><h2>Grootte van de gegevens</h2><canvas id="gGrootte"></canvas></div>
-  <div class="kaart"><h2>Wedstrijden</h2><canvas id="gWed"></canvas></div>
-</div>
+  <section class="kaart breed">
+    <h2>Grafieken</h2>
+    <div class="grafieken-rij">
+      <div><h3>Minuten sinds laatste synchronisatie</h3><canvas id="gSync"></canvas></div>
+      <div><h3>Grootte van de gegevens</h3><canvas id="gGrootte"></canvas></div>
+      <div><h3>Wedstrijden</h3><canvas id="gWed"></canvas></div>
+    </div>
+  </section>
 
-<div class="kaart">
-  <h2>Back-up naar Drive</h2>
-  <div id="backup"><span class="klein">Laden…</span></div>
-</div>
+  <section class="kaart">
+    <h2>Back-up naar Drive</h2>
+    <div id="backup"><span class="klein">Laden…</span></div>
+  </section>
 
-<div class="kaart">
-  <h2>Gegevens in de database</h2>
-  <div class="klein">Dit haalt de volledige gegevens op. Dat kost dataverbruik, dus doe het alleen als je het nodig hebt.</div>
-  <button class="ghost" onclick="telGegevens()">Gegevens tellen</button>
-  <div id="tellingen"></div>
-</div>
+  <section class="kaart">
+    <h2>Gegevens in de database</h2>
+    <p class="klein">Dit haalt de volledige gegevens op en kost dataverbruik. Doe het alleen als je het nodig hebt.</p>
+    <button class="ghost" onclick="telGegevens()">Gegevens tellen</button>
+    <div id="tellingen"></div>
+  </section>
 
-<div class="kaart">
-  <h2>Verbruik</h2>
-  <div class="klein">Het exacte verbruik van Firebase zie je in de Firebase-console, onder Realtime Database > Gebruik. De gratis versie staat 10 GB downloads per maand toe.</div>
-  <button class="ghost" onclick="uitloggen()">Uitloggen</button>
-</div>
+  <section class="kaart breed">
+    <h2>Verbruik</h2>
+    <p class="klein">Het exacte verbruik zie je in de Firebase-console, onder Realtime Database › Gebruik. De gratis versie staat 10 GB downloads per maand toe. Zet e-mailmeldingen aan via Firebase-meldingen (rechtsboven in de console), zodat je tijdig een waarschuwing krijgt.</p>
+  </section>
+</main>
 
 <script>
 const CFG = {
@@ -137,6 +153,7 @@ async function ververs(){
     const sleutels = Object.keys((await ophalen('status')).data || {}).filter(k => k.startsWith('ipad-'));
     const ipads = await Promise.all(sleutels.map(k => ophalen('status/' + k).then(r => ({ naam: 'iPad ' + ((r.data || {}).boom || k), data: r.data || {} }))));
     document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + ipads.map(i => apparaatBlok(i.naam, i.data)).join('');
+    document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
     const labels = ['Pc', ...ipads.map(i => i.naam)];
     const waarden = [minuten((pc.data || {}).laatste), ...ipads.map(i => minuten(i.data.laatste))];
     maakGrafiek('gSync', 'bar', labels, waarden, labels.map((_, i) => i === 0 ? '#2e5e3e' : '#1f6fb2'),
@@ -192,6 +209,7 @@ function inloggen(){
 }
 function uitloggen(){ auth.signOut(); }
 
+document.getElementById('ww').addEventListener('keydown', e => { if (e.key === 'Enter') inloggen(); });
 auth.onAuthStateChanged(u => {
   document.getElementById('login').style.display = u ? 'none' : 'flex';
   if (u) ververs();
