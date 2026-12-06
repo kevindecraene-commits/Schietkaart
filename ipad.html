@@ -50,12 +50,21 @@ table.korps{border-collapse:collapse;width:100%;font-family:Georgia,"Times New R
 table.korps td.cel-cel{padding:0}
 table.korps th,table.korps td{border:1px solid var(--border);padding:0;text-align:center;vertical-align:middle;font-family:Georgia,"Times New Roman",serif}
 table.korps th{font-weight:700;font-size:.8em;background:#fff;height:28px}
+/* netjes: kopregel in rustige letters, vaste rijhoogte, lichte streep per rij */
+table.korps thead th{font-family:system-ui,-apple-system,sans-serif;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:#f5f2ea;height:32px}
+table.korps tbody tr:nth-child(even) td{background:#fcfbf7}
+table.korps tbody tr td{height:clamp(40px,7.5vh,64px)}
+table.korps tbody tr.vast td{background:#efece2}
+table.korps td.naam{padding-left:8px}
+table.korps td.volg{font-family:system-ui,-apple-system,sans-serif;color:var(--muted)}
+table.korps td.tot{font-family:system-ui,-apple-system,sans-serif;font-size:1.05em}
+.cel:not(:disabled):active{background:#eef4ef}
 table.korps{table-layout:fixed;width:100%}
 table.korps td.naam{text-align:left;padding:0;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
-table.korps col#colNaam{width:26%}
+table.korps col#colNaam{width:28%}
 table.korps col.cVolg{width:5%}
-table.korps col.cTot{width:7%}
-table.korps col.cActie{width:17%}
+table.korps col.cTot{width:8%}
+table.korps col.cActie{width:14%}
 table.korps td.naam button{width:100%;white-space:normal;overflow-wrap:anywhere;font-size:clamp(.95rem,2.8vw,1.35rem);line-height:1.2;text-align:left;background:transparent;color:var(--ink);padding:6px 8px;font-family:system-ui,-apple-system,sans-serif;font-size:1em;border-radius:0}
 table.korps td.naam button.leeg{color:var(--muted);font-style:italic}
 table.korps td.volg{width:1%;padding:0 4px;font-weight:700}
@@ -296,8 +305,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v80</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v80</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v81</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v81</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -1038,7 +1047,7 @@ function render(){
   // op de pc afgesloten: openstaande schutter-, schot-, cijfer- of buks-kaarten sluiten
   if (w && w.gevalideerd) ['schotModal', 'cijferModal', 'schutterModal', 'buksModal'].forEach(id => { document.getElementById(id).hidden = true; });
   document.getElementById('kop').textContent = w ? w.naam : 'Schietkaart';
-  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v80';
+  document.getElementById('verTekst').textContent = (st.ver ? `Vereniging: ${st.ver} · ` : '') + 'Versie v81';
   const sel = document.getElementById('wedSelect');
   const lijstW = mijnWedstrijden();
   if (lijstW.length && !lijstW.find(x => x.id === st.actief)) st.actief = lijstW[0].id;
