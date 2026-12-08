@@ -57,6 +57,11 @@ input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;
 
 <main class="raster">
   <section class="kaart breed">
+    <h2>Waarschuwingen</h2>
+    <div id="waarschuwingen"><span class="klein">Laden…</span></div>
+  </section>
+
+  <section class="kaart breed">
     <h2>Synchronisatie</h2>
     <div id="sync"><span class="klein">Laden…</span></div>
   </section>
@@ -146,6 +151,38 @@ function apparaatBlok(naam, s){
     + '</div>';
 }
 
+// drempels voor de waarschuwingen; hier pas je ze aan
+const DREMPEL = { stilMin: 120, backupUur: 48, grootteKb: 5 * 1024 };
+function escHtml(t){ return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+// gegevens die al binnen zijn; grootte en open wedstrijden komen pas na "Gegevens tellen"
+window.statusNu = null;
+window.telling = null;
+function toonWaarschuwingen(){
+  const el = document.getElementById('waarschuwingen');
+  const regels = [];
+  const s = window.statusNu;
+  if (s) {
+    [['Pc', s.pc], ...s.ipads.map(i => [i.naam, i.data])].forEach(([naam, d]) => {
+      d = d || {};
+      if (d.staat === 'fout') regels.push(['rood', `${escHtml(naam)}: fout bij synchroniseren${d.fout ? ' – ' + escHtml(d.fout) : ''}`]);
+      else if (!d.laatste) regels.push(['grijs', `${escHtml(naam)}: nog nooit gesynchroniseerd`]);
+      else if (minuten(d.laatste) > DREMPEL.stilMin) regels.push(['oranje', `${escHtml(naam)}: al ${Math.round(minuten(d.laatste) / 60)} uur niets gestuurd`]);
+    });
+    const pcD = s.pc || {};
+    if (!pcD.backup) regels.push(['grijs', 'Back-up: nog geen back-up gevonden']);
+    else if ((Date.now() - pcD.backup) / 3600000 > DREMPEL.backupUur) regels.push(['oranje', `Back-up: laatste is ${leeftijd(pcD.backup)}`]);
+    if (pcD.backupStatus && pcD.backupStatus !== 'ok') regels.push(['rood', 'Back-up: status is niet in orde']);
+  }
+  const t = window.telling;
+  if (t) {
+    if (t.grootteKb > DREMPEL.grootteKb) regels.push(['oranje', `Gegevens: ${(t.grootteKb / 1024).toFixed(1)} MB, boven de grens van ${DREMPEL.grootteKb / 1024} MB`]);
+    if (t.openOud.length) regels.push(['oranje', `Niet afgesloten van een vorige dag: ${t.openOud.map(escHtml).join(', ')}`]);
+  }
+  let tekst = regels.length ? regels.map(([k, x]) => `<div class="rij"><span><span class="lamp ${k}"></span>${x}</span></div>`).join('') : '<div class="klein">Alles in orde.</div>';
+  if (!t) tekst += '<div class="klein" style="margin-top:8px">Grootte en open wedstrijden worden gecontroleerd na "Gegevens tellen".</div>';
+  el.innerHTML = tekst;
+}
+
 async function ververs(){
   if (!auth.currentUser) return;
   try {
@@ -154,6 +191,8 @@ async function ververs(){
     const ipads = await Promise.all(sleutels.map(k => ophalen('status/' + k).then(r => ({ naam: 'iPad ' + ((r.data || {}).boom || k), data: r.data || {} }))));
     document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + ipads.map(i => apparaatBlok(i.naam, i.data)).join('');
     document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+    window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
+    toonWaarschuwingen();
     const labels = ['Pc', ...ipads.map(i => i.naam)];
     const waarden = [minuten((pc.data || {}).laatste), ...ipads.map(i => minuten(i.data.laatste))];
     maakGrafiek('gSync', 'bar', labels, waarden, labels.map((_, i) => i === 0 ? '#2e5e3e' : '#1f6fb2'),
@@ -186,6 +225,12 @@ async function telGegevens(){
       { scales: { y: { title: { display: true, text: 'KB' }, beginAtZero: true } } });
     const gevalideerd = (pcD.wedstrijden || []).filter(w => w.gevalideerd).length;
     maakGrafiek('gWed', 'doughnut', ['Afgesloten', 'Open'], [gevalideerd, open(pcD)], ['#6b6b6b', '#c47a12']);
+    const vandaag = new Date().toLocaleDateString('sv-SE');
+    window.telling = {
+      grootteKb: kb(pcTekst) + kb(ipadTekst),
+      openOud: (pcD.wedstrijden || []).filter(w => !w.gevalideerd && w.datum && w.datum < vandaag).map(w => w.naam || 'wedstrijd')
+    };
+    toonWaarschuwingen();
     el.innerHTML = rij('Schutters (pc)', (pcD.roster || []).length)
       + rij('Wedstrijden (pc)', (pcD.wedstrijden || []).length)
       + rij('Niet afgesloten (pc)', open(pcD))
