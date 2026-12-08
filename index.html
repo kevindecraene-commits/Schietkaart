@@ -1386,18 +1386,12 @@ function openIpadKoppelVenster(){
   const bomen = actieveBomen(curW());
   let gezien = [];
   try { gezien = JSON.parse(localStorage.getItem('winbuck-ipadsGezien') || '[]'); } catch (e) {}
-  const koppel = getIpadBomen();
-  const ids = [...new Set([...gezien.map(g => g.id), ...Object.keys(koppel)])];
-  if (!ids.length) { alert('Er is nog geen iPad gesynchroniseerd. Laat de iPads eerst synchroniseren.'); return; }
+  if (!gezien.length && !Object.keys(getIpadBomen()).length) { alert('Er is nog geen iPad gesynchroniseerd. Laat de iPads eerst synchroniseren.'); return; }
   document.getElementById('modalBox').innerHTML = `
-    <h2>iPads koppelen aan een boom</h2>
-    <p>Kies per iPad de boom waar die staat. De iPad herken je aan de naam die hij heeft gekregen.</p>
-    <div>${ids.map(id => {
-      const g = gezien.find(x => x.id === id);
-      const naam = (g && g.naam) || 'iPad zonder naam';
-      return `<div style="display:flex;gap:10px;align-items:center;margin:8px 0"><b style="min-width:170px">${esc(naam)}</b><select data-ipad="${esc(id)}"><option value="">— niet gekoppeld —</option>${bomen.map(b => `<option value="${esc(b)}" ${koppel[id] === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>`;
-    }).join('')}</div>
-    <div class="actions"><button class="ghost" onclick="closeModal()">Annuleren</button><button onclick="slaIpadKoppelingOp()">✓ Opslaan</button></div>`;
+    <h2>iPads koppelen</h2>
+    <p>Sleep elke iPad naar de boom of kast waar hij hangt. Wie niets krijgt, blijft niet gekoppeld.</p>
+    <div id="koppelBord">${koppelBordHTML()}</div>
+    <div class="actions"><button onclick="closeModal()">Klaar</button></div>`;
   document.getElementById('modal').hidden = false;
 }
 function slaIpadKoppelingOp(){
@@ -4022,8 +4016,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v143</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v143</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v144</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v144</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4223,24 +4217,43 @@ function bewaarIpadBomen(m){ try { localStorage.setItem('winbuck-ipadBomen', JSO
 function bewaarIpadsGezien(devs){
   try { localStorage.setItem('winbuck-ipadsGezien', JSON.stringify(devs.filter(d => d.id).map(d => ({ id: d.id, naam: d.naam || '', boom: d.boom || 'onbekend', laatst: d.bijgewerkt || 0 })))); } catch (e) {}
 }
+function koppelBordHTML(){
+  let gezien = [];
+  try { gezien = JSON.parse(localStorage.getItem('winbuck-ipadsGezien') || '[]'); } catch (e) {}
+  const koppel = getIpadBomen();
+  const ids = [...new Set([...gezien.map(g => g.id), ...Object.keys(koppel)])];
+  const kanSlepen = mijnRol === 'beheerder';
+  const chip = id => {
+    const g = gezien.find(x => x.id === id);
+    const naam = (g && g.naam) || 'iPad zonder naam';
+    return `<span class="ipad-chip" ${kanSlepen ? 'draggable="true"' : ''} data-ipad="${esc(id)}" ondragstart="event.dataTransfer.setData('text/plain', this.dataset.ipad)" style="display:inline-block;padding:6px 10px;margin:4px;border:1px solid #cfc9b8;border-radius:8px;background:#fff;cursor:${kanSlepen ? 'grab' : 'default'}">${esc(naam)} <code>${esc(id)}</code></span>`;
+  };
+  const zone = (loc, titel, inhoud) => `<div class="ipad-zone" data-loc="${esc(loc)}" ondragover="event.preventDefault()" ondrop="koppelBordDrop(event, this.dataset.loc)" style="flex:1 1 180px;min-height:90px;border:2px dashed #cfc9b8;border-radius:10px;padding:8px;background:#fbfaf6"><b>${esc(titel)}</b><div>${inhoud || '<span class="meta">niemand</span>'}</div></div>`;
+  const pool = zone('', 'Niet gekoppeld', ids.filter(id => !koppel[id]).map(chip).join(''));
+  const zones = getLocaties().map(l => zone(l, l, ids.filter(id => koppel[id] === l).map(chip).join(''))).join('');
+  return (kanSlepen ? '' : '<div class="meta" style="margin-bottom:6px">Alleen de beheerder kan iPads koppelen.</div>')
+    + `<div style="display:flex;gap:10px;flex-wrap:wrap">${pool}${zones}</div>`;
+}
+function koppelBordDrop(ev, loc){
+  ev.preventDefault();
+  if (mijnRol !== 'beheerder') return;
+  const id = ev.dataTransfer.getData('text/plain');
+  if (!id) return;
+  const m = getIpadBomen();
+  if (loc) m[id] = loc; else delete m[id];
+  bewaarIpadBomen(m);
+  syncPcUitsturen(true).catch(() => {});
+  renderIpadKoppel();
+  const bord = document.getElementById('koppelBord');
+  if (bord) bord.innerHTML = koppelBordHTML();
+}
 function renderIpadKoppel(){
   const el = document.getElementById('ipadKoppelLijst');
   if (!el) return;
   // de kaart is alleen nodig bij meer dan één boom of kast
   el.parentElement.hidden = getLocaties().length < 2;
   if (el.parentElement.hidden) return;
-  let gezien = [];
-  try { gezien = JSON.parse(localStorage.getItem('winbuck-ipadsGezien') || '[]'); } catch (e) {}
-  const koppel = getIpadBomen();
-  const ids = [...new Set([...gezien.map(g => g.id), ...Object.keys(koppel)])];
-  if (!ids.length) { el.innerHTML = '<div class="meta">Nog geen iPads gezien. Laat een iPad eerst synchroniseren.</div>'; return; }
-  const l = getLocaties();
-  el.innerHTML = ids.map(id => {
-    const g = gezien.find(x => x.id === id);
-    const info = g ? `laatst gezien ${new Date(g.laatst).toLocaleString('nl-BE')}, meldt boom ${g.boom}` : 'nog niet gezien';
-    const opties = '<option value="">— niet gekoppeld —</option>' + l.map(x => `<option value="${esc(x)}" ${koppel[id] === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
-    return `<div style="display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap"><b>${esc((g && g.naam) || 'iPad')}</b><code>${esc(id)}</code><select data-ipad="${esc(id)}" onchange="zetIpadBoom(this)">${opties}</select><span class="meta">${esc(info)}</span></div>`;
-  }).join('');
+  el.innerHTML = koppelBordHTML();
 }
 function zetIpadBoom(sel){
   const m = getIpadBomen();
