@@ -4032,8 +4032,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v146</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v146</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v147</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v147</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4274,7 +4274,9 @@ function ipadChip(id, gezien){
   const g = gezien.find(x => x.id === id);
   const st = ipadStatus(g);
   const kanSlepen = mijnRol === 'beheerder';
-  return `<span class="ipad-chip" ${kanSlepen ? 'draggable="true"' : ''} data-ipad="${esc(id)}" ondragstart="event.dataTransfer.setData('text/plain', this.dataset.ipad)" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;margin:3px;border:1px solid #cfc9b8;border-radius:8px;background:#fff;cursor:${kanSlepen ? 'grab' : 'default'}"><span class="lamp ${st.kleur}"></span>${esc((g && g.naam) || 'iPad')} <small>${st.tekst}</small></span>`;
+  const kleuren = { groen: ['#eaf5e4', '#7fb069', '#27500a'], oranje: ['#fdf0dc', '#e0a04a', '#633806'], rood: ['#fbe4e1', '#d9685a', '#791f1f'], grijs: ['#f1f0ec', '#b8b5aa', '#444441'] };
+  const [bg, rand, tekst] = kleuren[st.kleur] || kleuren.grijs;
+  return `<span class="ipad-chip" ${kanSlepen ? 'draggable="true"' : ''} data-ipad="${esc(id)}" ondragstart="event.dataTransfer.setData('text/plain', this.dataset.ipad)" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;margin:3px;border:1px solid ${rand};border-radius:8px;background:${bg};color:${tekst};cursor:${kanSlepen ? 'grab' : 'default'}"><span style="width:10px;height:10px;border-radius:50%;background:${rand};display:inline-block"></span><b>${esc((g && g.naam) || 'iPad')}</b> <small>${st.tekst}</small></span>`;
 }
 function renderKoppelView(){
   let gezien = [];
@@ -4291,10 +4293,13 @@ function renderKoppelView(){
     : !locs.length ? '<div class="meta">Deze wedstrijd heeft geen bomen of kasten.</div>'
     : locs.map(loc => {
         const hangt = Object.keys(koppel).filter(id => koppel[id] === loc);
-        return `<div class="rek" data-loc="${esc(loc)}" ondragover="event.preventDefault()" ondrop="koppelBordDrop(event, this.dataset.loc)" style="flex:0 0 190px;border:2px dashed #cfc9b8;border-radius:12px;padding:12px;text-align:center;background:#fbfaf6">
+        const rangen = { groen: 0, oranje: 1, rood: 2, grijs: 3 };
+        const slechtste = hangt.map(id => ipadStatus(gezien.find(x => x.id === id))).sort((a, b) => rangen[b.kleur] - rangen[a.kleur])[0];
+        const kader = slechtste ? { groen: '#639922', oranje: '#BA7517', rood: '#E24B4A', grijs: '#888780' }[slechtste.kleur] : '#cfc9b8';
+        return `<div class="rek" data-loc="${esc(loc)}" ondragover="event.preventDefault()" ondrop="koppelBordDrop(event, this.dataset.loc)" style="flex:0 0 190px;border:2px dashed #cfc9b8;border-top:6px solid ${kader};border-radius:12px;padding:12px;text-align:center;background:#fbfaf6">
           ${rekSVG()}
           <div style="font-weight:700;margin-top:6px">${esc(loc)}</div>
-          <div style="margin-top:6px">${hangt.map(id => ipadChip(id, gezien)).join('') || '<span class="meta">geen iPad</span>'}</div>
+          <div style="margin-top:6px">${hangt.map(id => ipadChip(id, gezien)).join('') || '<span class="meta">geen iPad, sleep er een naartoe</span>'}</div>
         </div>`;
       }).join('');
   const pool = Object.keys(gezien.reduce((a, g) => (a[g.id] = 1, a), {})).filter(id => !koppel[id]);
