@@ -660,6 +660,9 @@ body.sb td.tot{color:var(--accent)}
       <label class="meta" style="flex:1">Periode:
         <select id="statFilter" style="margin-left:6px;min-width:220px"></select>
       </label>
+      <label class="meta" style="flex:1">Schutter:
+        <select id="statSpeler" style="margin-left:6px;min-width:180px"></select>
+      </label>
       <select id="pdfSpeler" style="flex:1;min-width:180px"></select>
     </div>
     <div class="row" id="pdfOnderdelen" style="margin-bottom:10px"></div>
@@ -736,8 +739,8 @@ body.sb td.tot{color:var(--accent)}
     <div class="tablewrap" id="statBuks"></div>
   </div>
 
-  <div class="card">
-    <h2>Grafieken</h2>
+  <div class="card" id="blokGrafieken">
+    <div class="row" style="justify-content:space-between"><h2>Grafieken</h2><button class="ghost" onclick="printBlok('blokGrafieken')">📄 PDF</button></div>
     <div class="meta">Gebruik de keuzelijst bovenaan om een wedstrijd of alle wedstrijden te kiezen. De grafieken volgen die keuze.</div>
     <div class="grafiek-raster">
       <div class="grafiek-blok"><div class="grafiek-titel">Gemiddeld per wedstrijd</div><canvas id="gKlass"></canvas></div>
@@ -3708,12 +3711,12 @@ async function pdfMailen(){
 const GRAF_GROEN = '#2e5e3e', GRAF_BLAUW = '#1f6fb2', GRAF_ROOD = '#b8412e', GRAF_GOUD = '#c9a400';
 let grafieken = {};
 function grafData(f){
-  const spelers = players.filter(p => statsVoor(p.id, f).gespeeld > 0);
+  const spelers = statSpelers().filter(p => statsVoor(p.id, f).gespeeld > 0);
   const klass = spelers.map(p => ({ naam: p.name, s: statsVoor(p.id, f) })).sort((a, b) => b.s.gemiddelde - a.s.gemiddelde);
-  const nrs = [...new Set(wedstrijden.filter(w => f === null || w.id === f).flatMap(w => players.flatMap(p => (w.entries[p.id] ? w.entries[p.id].shots : []).map(s => s.round))))].sort((a, b) => a - b);
+  const nrs = [...new Set(wedstrijden.filter(w => f === null || w.id === f).flatMap(w => statSpelers().flatMap(p => (w.entries[p.id] ? w.entries[p.id].shots : []).map(s => s.round))))].sort((a, b) => a - b);
   const verloop = nrs.map(nr => {
     let som = 0, n = 0;
-    wedstrijden.filter(w => f === null || w.id === f).forEach(w => players.forEach(p => {
+    wedstrijden.filter(w => f === null || w.id === f).forEach(w => statSpelers().forEach(p => {
       const e = w.entries[p.id]; if (!e) return;
       if (e.shots.some(s => s.round === nr)) { som += e.shots.filter(s => s.round === nr).reduce((t, s) => t + shotPts(s), 0); n++; }
     }));
@@ -3722,7 +3725,7 @@ function grafData(f){
   let raak = 0, mis = 0;
   klass.forEach(r => { raak += r.s.raak; mis += r.s.mis; });
   const tref = [];
-  wedstrijden.filter(w => f === null || w.id === f).forEach(w => players.forEach(p => {
+  wedstrijden.filter(w => f === null || w.id === f).forEach(w => statSpelers().forEach(p => {
     const e = w.entries[p.id]; if (!e) return;
     const teller = {};
     e.shots.forEach(s => { const k = s.round + '-' + s.size; teller[k] = teller[k] || 0; const i = teller[k]++; tref[i] = tref[i] || { raak: 0, n: 0 }; tref[i].n++; if (s.hit) tref[i].raak++; });
@@ -3781,6 +3784,12 @@ async function pdfGrafiek(doc, y, soort, f){
 }
 
 /* ---------- statistieken ---------- */
+// de schutters die in de statistiek en grafieken meetellen: alle, of de gekozen schutter
+function statSpelers(){
+  const sel = document.getElementById('statSpeler');
+  const v = sel ? sel.value : 'alle';
+  return v === 'alle' || !v ? players : players.filter(p => String(p.id) === v);
+}
 function statFilterWed(){
   const v = document.getElementById('statFilter').value;
   return v === 'alle' ? null : Number(v);
@@ -3825,6 +3834,9 @@ function printBlok(id){
   const blok = document.getElementById(id);
   const kopTitel = (blok.querySelector('h2') || {}).textContent || 'Statistiek';
   const c = blok.cloneNode(true);
+  // een kopie van een canvas is leeg: de grafiek eerst als plaatje meenemen
+  const origC = blok.querySelectorAll('canvas'), kopieC = c.querySelectorAll('canvas');
+  origC.forEach((cv, i) => { const im = document.createElement('img'); im.src = cv.toDataURL('image/png'); im.style.width = '100%'; if (kopieC[i]) kopieC[i].replaceWith(im); });
   c.querySelectorAll('button').forEach(b => b.remove());
   c.querySelectorAll('h2, .row').forEach(e => { if (e.tagName === 'H2' || e.classList.contains('row')) e.remove(); });
   printHtml(kopTitel, c.innerHTML);
@@ -3891,12 +3903,16 @@ function rapportMail(){
 }
 function renderStatistieken(){
   const sel = document.getElementById('statFilter');
+  const spSel = document.getElementById('statSpeler');
+  const vorigeSp = spSel.value || 'alle';
+  spSel.innerHTML = '<option value="alle">Alle schutters</option>' + players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  spSel.value = vorigeSp;
   const huidige = sel.value || 'alle';
   sel.innerHTML = '<option value="alle">Alle wedstrijden</option>' + wedstrijden.map(w => `<option value="${w.id}">${esc(w.naam)} (${esc(w.datum)})</option>`).join('');
   sel.value = huidige;
   const f = statFilterWed();
 
-  const rijen = players.map(p => ({ p, s: statsVoor(p.id, f) })).filter(r => r.s.gespeeld).sort((a, b) => b.s.gemiddelde - a.s.gemiddelde || b.s.totaal - a.s.totaal);
+  const rijen = statSpelers().map(p => ({ p, s: statsVoor(p.id, f) })).filter(r => r.s.gespeeld).sort((a, b) => b.s.gemiddelde - a.s.gemiddelde || b.s.totaal - a.s.totaal);
   document.getElementById('statKlassement').innerHTML = rijen.length ? `
     <table><thead><tr><th>#</th><th>Schutter</th><th>Wedstrijden</th><th>Totaal</th><th>Gemiddeld</th><th>Groot raak</th><th>Klein raak</th><th>Gemist</th><th>% raak</th></tr></thead><tbody>
     ${rijen.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(r.p.name)}</td><td>${r.s.gespeeld}</td><td>${fmt(r.s.totaal)}</td><td>${fmt2(r.s.gemiddelde)}</td><td>${r.s.gR}</td><td>${r.s.kR}</td><td>${r.s.mis}</td><td>${r.s.pctRaak}%</td></tr>`).join('')}
@@ -3923,6 +3939,7 @@ function renderStatistieken(){
     <table><thead><tr><th>Schutter</th><th>Grote buks raak</th><th>% groot</th><th>Kleine buks raak</th><th>% klein</th></tr></thead><tbody>${brijen}</tbody></table>` : '<div class="empty">Nog geen schoten in deze periode.</div>';
 }
 document.getElementById('statFilter') && document.getElementById('statFilter').addEventListener('change', renderStatistieken);
+document.getElementById('statSpeler') && document.getElementById('statSpeler').addEventListener('change', renderStatistieken);
 document.getElementById('rapPdf') && document.getElementById('rapPdf').addEventListener('click', rapportPdf);
 document.getElementById('pdfMaak').addEventListener('click', pdfOpslaan);
 document.getElementById('pdfMail').addEventListener('click', pdfMailen);
@@ -3938,7 +3955,7 @@ function renderStatVervolg(f){
 
   // verloop per ronde: gemiddeld punten per schutter die in die ronde geschoten heeft
   const perRonde = {};
-  wedsF.forEach(w => players.forEach(p => {
+  wedsF.forEach(w => statSpelers().forEach(p => {
     const e = w.entries[p.id];
     if (!e) return;
     const nrs = [...new Set(e.shots.map(s => s.round))];
@@ -3956,7 +3973,7 @@ function renderStatVervolg(f){
 
   // trefpercentage per schotnummer
   const pos = {};
-  wedsF.forEach(w => players.forEach(p => {
+  wedsF.forEach(w => statSpelers().forEach(p => {
     const e = w.entries[p.id];
     if (!e) return;
     const per = {};
@@ -3973,7 +3990,7 @@ function renderStatVervolg(f){
     : '<div class="empty">Nog geen schoten.</div>';
 
   // langste reeks raak per schutter
-  const reeks = players.map(p => {
+  const reeks = statSpelers().map(p => {
     let beste = 0, huidig = 0;
     wedsF.forEach(w => {
       const e = w.entries[p.id];
@@ -3989,7 +4006,7 @@ function renderStatVervolg(f){
     : '<div class="empty">Nog geen raak schoten.</div>';
 
   // persoonlijk beste en deelname
-  const rijen = players.map(p => {
+  const rijen = statSpelers().map(p => {
     let beste = null, wed = 0, gestopt = 0;
     wedsF.forEach(w => {
       const e = w.entries[p.id];
@@ -4008,7 +4025,7 @@ function renderStatVervolg(f){
 
   // verdeling van de totaalscores per wedstrijd
   const scores = [];
-  wedsF.forEach(w => players.forEach(p => { const e = w.entries[p.id]; if (e && e.shots.length) scores.push(totalE(e)); }));
+  wedsF.forEach(w => statSpelers().forEach(p => { const e = w.entries[p.id]; if (e && e.shots.length) scores.push(totalE(e)); }));
   const max = scores.length ? Math.max(...scores) : 0;
   const stap = Math.max(1, Math.ceil((max || 1) / 5));
   const klassen = [];
@@ -4110,8 +4127,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v174</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v174</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v175</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v175</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4374,7 +4391,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v174';
+const APP_VERSIE = 'v175';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
