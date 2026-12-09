@@ -2642,7 +2642,13 @@ function applySub(){
   document.querySelectorAll('#view-instellingen [data-sub]').forEach(c => { c.hidden = c.dataset.sub !== instSub; });
   document.querySelectorAll('[data-subnav]').forEach(b => b.classList.toggle('active', b.dataset.subnav === instSub));
 }
+function pasSubnavAan(){
+  const beperkt = mijnRol === 'wedstrijdleider';
+  document.querySelectorAll('[data-subnav]').forEach(b => { b.style.display = beperkt && b.dataset.subnav !== 'wedstrijden' ? 'none' : ''; });
+  if (beperkt && instSub !== 'wedstrijden') instSub = 'wedstrijden';
+}
 function renderInstellingen(){
+  pasSubnavAan();
   applySub();
   renderLocaties();
   renderIpadKoppel();
@@ -4032,8 +4038,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v148</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v148</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v149</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v149</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4054,7 +4060,7 @@ fbAuth.onAuthStateChanged(async u => {
   if (!u) { m.hidden = false; loginFormTonen(); return; }
   const toegang = await rolControleren(u);
   await wachtMinimaal();
-  if (toegang) { m.hidden = true; return; }
+  if (toegang) { m.hidden = true; if (location.hash === '#instellingen') showView(); return; }
   await fbAuth.signOut();
   m.hidden = false; loginFormTonen();
   document.getElementById('loginMeld').textContent = 'Dit account heeft geen toegang. Vraag de beheerder om een rol.';
@@ -4739,6 +4745,45 @@ document.getElementById('kpWa') && document.getElementById('kpWa').addEventListe
   } catch (e) { if (e && e.name !== 'AbortError') alert('WhatsApp lukt niet. Sla de PDF op en voeg hem zelf toe.'); }
 });
 
+/* ---------- beheerder bevestigen (zoals op de iPad) ---------- */
+function vraagBeheerderPc(){
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.style = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box';
+    d.innerHTML = '<div style="background:#fff;color:#222;padding:20px;border-radius:12px;width:min(340px,90vw)"><h3 style="margin:0 0 10px">Beheerder bevestigen</h3>'
+      + '<input id="bvNaam" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;padding:10px;margin:6px 0;box-sizing:border-box;font-size:1rem">'
+      + '<input id="bvWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" style="width:100%;padding:10px;margin:6px 0;box-sizing:border-box;font-size:1rem">'
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button id="bvNee">Annuleren</button><button id="bvJa">OK</button></div></div>';
+    document.body.appendChild(d);
+    const klaar = v => { d.remove(); res(v); };
+    d.querySelector('#bvNee').onclick = () => klaar(null);
+    d.querySelector('#bvJa').onclick = () => {
+      const n = d.querySelector('#bvNaam').value.trim(), w = d.querySelector('#bvWw').value;
+      klaar(n && w ? { naam: n, ww: w } : null);
+    };
+    d.querySelector('#bvWw').onkeydown = e => { if (e.key === 'Enter') d.querySelector('#bvJa').click(); };
+    d.querySelector('#bvNaam').focus();
+  });
+}
+function bevestigAuthPc(){
+  const app = firebase.apps.find(a => a.name === 'bevestig') || firebase.initializeApp(FB_CONFIG, 'bevestig');
+  return app.auth();
+}
+async function beheerderBevestigenPc(){
+  const gegevens = await vraagBeheerderPc();
+  if (!gegevens) return false;
+  const sec = bevestigAuthPc();
+  let uid = null;
+  try {
+    const cred = await sec.signInWithEmailAndPassword(loginAdres(gegevens.naam), gegevens.ww);
+    uid = cred.user.uid;
+    await sec.signOut();
+  } catch (e) { alert('Gebruikersnaam of wachtwoord onjuist.'); return false; }
+  const g = await (await fetch(await fbUrl(SYNC_URL, 'gebruikers/' + uid))).json();
+  if (!g || g.rol !== 'beheerder') { alert('Dit account is geen beheerder.'); return false; }
+  return true;
+}
+
 /* ---------- navigatie ---------- */
 const VIEWS = ['punten', 'overzicht', 'kaart', 'koppelen', 'statistieken', 'wedstrijden', 'instellingen', 'scorebord'];
 const isSbWindow = location.hash === '#scorebord';
@@ -4747,6 +4792,15 @@ function showView(){
   const h = location.hash.replace('#', '');
   const name = VIEWS.includes(h) ? h : 'punten';
   if (name !== 'instellingen') instOntgrendeld = false;
+  if (name === 'instellingen' && !instOntgrendeld && mijnRol) {
+    if (mijnRol === 'kijker') { location.hash = '#punten'; return; }
+    const bevestigd = mijnRol === 'beheerder' ? beheerderBevestigenPc() : Promise.resolve(true);
+    bevestigd.then(ok => {
+      if (ok) { instOntgrendeld = true; showView(); }
+      else { location.hash = '#punten'; }
+    });
+    return;
+  }
   if (name === 'instellingen' && !instOntgrendeld && localStorage.getItem('winbuck-ww')) {
     controleerWw('Instellingen te openen').then(ok => {
       if (ok) { instOntgrendeld = true; showView(); }
