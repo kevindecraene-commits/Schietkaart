@@ -168,6 +168,27 @@ async function verbruikVerstuur(){
   }
 }
 setInterval(verbruikVerstuur, 300000);
+/* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
+const APP_VERSIE = 'v12';
+(function(){
+  function meld(){
+    if (document.getElementById('versieMelding')) return;
+    const d = document.createElement('div');
+    d.id = 'versieMelding';
+    d.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2e5e3e;color:#fff;padding:12px 18px;border-radius:12px;z-index:999;font:600 1rem system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer';
+    d.textContent = 'Nieuwe versie beschikbaar. Tik om te vernieuwen.';
+    d.onclick = () => location.reload();
+    document.body.appendChild(d);
+  }
+  async function controleer(){
+    try {
+      const r = await fetch(location.pathname + '?versiecheck=' + Date.now(), { cache: 'no-store' });
+      const m = (await r.text()).match(/APP_VERSIE\s*=\s*'([^']+)'/);
+      if (m && m[1] !== APP_VERSIE) meld();
+    } catch (e) {}
+  }
+  setInterval(controleer, 60000);
+})();
 async function url(pad, extra){
   const t = await auth.currentUser.getIdToken();
   return `${BASE}/${pad}.json?${extra ? extra + '&' : ''}auth=${t}`;
