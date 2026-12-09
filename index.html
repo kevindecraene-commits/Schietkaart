@@ -262,6 +262,8 @@ body.sb td.tot{color:var(--accent)}
 .sb-beurt .sb-beurt-naam{color:var(--text)}
 .sb-beurt .sb-meta{color:var(--muted)}
 .sb-bomen{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 12px}
+.sb-kast{display:flex;flex-direction:column;gap:8px}
+.sb-boom.sb-eerste{border-color:var(--groot)}
 .sb-boom{background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:12px 16px}
 .sb-boom .bl{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
 .sb-boom .bn{font-size:1.6rem;font-weight:700;color:var(--text);line-height:1.15}
@@ -4108,8 +4110,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v173</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v173</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v174</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v174</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4372,7 +4374,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v173';
+const APP_VERSIE = 'v174';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5232,7 +5234,7 @@ function renderScorebord(){
       .map(x => ({ x, t: totalE(getE(w, x.id)) }))
       .sort((a, b) => b.t - a.t || a.x.name.localeCompare(b.x.name, 'nl'))[0];
     const eersteTxt = eerste ? `1e plaats: ${esc(eerste.x.name)} · ${fmt(eerste.t)} punten` : '1e plaats: nog geen punten';
-    return `<div class="sb-boom"><div class="bl">${esc(loc)} · ronde ${nr}</div><div class="sb-boom-naamrij">${p ? avatarHTML(p, 'boom') : ''}<div class="bn">${p ? esc(p.name) : 'Geen schutter'}</div></div><div class="bm">Ronde: ${fmt(rondePts)} van ${fmt(maxNu)} · Totaal: ${fmt(totPts)} van ${fmt(maxTot)} punten</div><div class="bm">${eersteTxt}</div></div>`;
+    return `<div class="sb-kast"><div class="sb-boom"><div class="bl">${esc(loc)} · aan de beurt · ronde ${nr}</div><div class="sb-boom-naamrij">${p ? avatarHTML(p, 'boom') : ''}<div class="bn">${p ? esc(p.name) : 'Geen schutter'}</div></div><div class="bm">Ronde: ${fmt(rondePts)} van ${fmt(maxNu)} · Totaal: ${fmt(totPts)} van ${fmt(maxTot)} punten</div></div><div class="sb-boom sb-eerste"><div class="bl">${esc(loc)} · 1e plaats</div><div class="bn">${eerste ? esc(eerste.x.name) : 'Nog geen punten'}</div><div class="bm">${eerste ? fmt(eerste.t) + ' punten' : ''}</div></div></div>`;
   }).join('') : '';
 
   // volgende schutter: blijft in het midden staan tot de eerste schot van die schutter is ingevoerd
