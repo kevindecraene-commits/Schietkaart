@@ -63,6 +63,12 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
   </section>
 
   <section class="kaart breed">
+    <h2>Activiteit</h2>
+    <p class="klein">Wie wat heeft gedaan: afsluiten, heropenen, validaties, koppelingen en wissen. Laatste 40 acties.</p>
+    <div id="logboek"><span class="klein">Laden…</span></div>
+  </section>
+
+  <section class="kaart breed">
     <h2>Foutenlogboek</h2>
     <div id="foutenlog"><span class="klein">Laden…</span></div>
   </section>
@@ -205,6 +211,18 @@ function exportCsv(){
   a.download = 'toestellen-' + new Date().toISOString().slice(0, 10) + '.csv';
   a.click();
 }
+// activiteitenlogboek: nieuwste eerst, de laatste 40 acties
+async function toonLogboek(){
+  const el = document.getElementById('logboek');
+  try {
+    // alleen de laatste 40 acties ophalen (sleutels zijn chronologisch), zodat het niet elke 30 seconden het hele logboek laadt
+    const data = (await (await fetch(await url('logboek', 'orderBy="$key"&limitToLast=40'))).json()) || {};
+    const lijst = Object.values(data).filter(x => x && x.tijd).sort((a, b) => b.tijd - a.tijd).slice(0, 40);
+    el.innerHTML = lijst.length
+      ? lijst.map(x => `<div class="rij"><span>${leeftijd(x.tijd)} · <b>${escHtml(x.wie || '?')}</b> · ${escHtml(x.actie || '')}</span><span>${escHtml(x.detail || '')}</span></div>`).join('')
+      : '<div class="klein">Nog geen activiteit.</div>';
+  } catch (e) { el.innerHTML = '<div class="fout">Logboek laden mislukt: ' + escHtml(e.message) + '</div>'; }
+}
 let ipadFilter = 'alle';
 function zetFilter(f){ ipadFilter = f; toonIpads(); }
 function toonIpads(){
@@ -250,6 +268,7 @@ async function ververs(){
     document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + '<div id="ipadLijst"></div>';
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
     toonIpads();
+    toonLogboek();
     document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
     toonWaarschuwingen();

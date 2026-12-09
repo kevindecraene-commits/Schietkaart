@@ -1476,6 +1476,7 @@ async function delWed(id){
   const w = wedstrijden.find(x => x.id === id);
   if (!w || !confirm(`${w.naam} verwijderen? Alle scores van deze wedstrijd gaan verloren.`)) return;
   wedstrijden = wedstrijden.filter(x => x.id !== id);
+  logActie('Wedstrijd verwijderd', w.naam);
   if (!wedstrijden.find(x => x.id === activeWed)) activeWed = wedstrijden.length ? wedstrijden[wedstrijden.length - 1].id : null;
   openPlayer = null;
   saveAll();
@@ -1569,6 +1570,7 @@ function validateWed(){
   if (!aantal) { alert('Er zijn nog geen schoten in deze wedstrijd.'); return; }
   if (!confirm(`${w.naam} valideren? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
+  logActie('Wedstrijd afgesloten', w.naam);
   ontgrendeldWed[w.id] = false;
   openPlayer = null;
   saveAll();
@@ -1583,6 +1585,7 @@ function afsluitenWed(id){
   if (!aantal) { alert('Er zijn nog geen schoten in deze wedstrijd.'); return; }
   if (!confirm(`${w.naam} afsluiten? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
+  logActie('Wedstrijd afgesloten', w.naam);
   ontgrendeldWed[w.id] = false;
   openPlayer = null;
   saveAll();
@@ -1595,6 +1598,7 @@ async function heropenWedId(id){
   if (!confirm(`${w.naam} heropenen? De diploma's zijn dan niet meer beschikbaar tot je opnieuw afsluit.`)) return;
   if (!(await controleerWw('de wedstrijd te heropenen'))) return;
   w.gevalideerd = false;
+  logActie('Wedstrijd heropend', w.naam);
   saveAll();
   renderWedBeheer();
 }
@@ -1604,6 +1608,7 @@ async function heropenWed(){
   if (!confirm(`${w.naam} heropenen? De diploma's zijn dan niet meer beschikbaar tot je opnieuw valideert.`)) return;
   if (!(await controleerWw('de wedstrijd te heropenen'))) return;
   w.gevalideerd = false;
+  logActie('Wedstrijd heropend', w.naam);
   saveAll();
   renderPunten();
 }
@@ -1729,6 +1734,7 @@ async function setRound(nr){
   const w = curWed();
   if (!(await afgeslotenOk(w, 'de ronde te wijzigen'))) return;
   w.round = Number(nr);
+  logActie('Ronde gekozen', `${w.naam}: ronde ${w.round}`);
   players.forEach(p => ensureE(w, p.id).round = w.round);
   saveAll();
   renderPunten();
@@ -1777,6 +1783,7 @@ function validatePlayer(pid){
   if (!p || isLocked(e, w)) return;
   if (!confirm(`${p.name}: ronde ${e.round} valideren? Daarna kunnen de scores van deze ronde niet meer worden gewijzigd. (${fmt(roundPts(e, e.round))} pt)`)) return;
   e.validated.push(e.round);
+  logActie('Ronde gevalideerd', `${p.name}, ronde ${e.round}`);
   schietPid = null;
   const nxt = volgendeSchutter(w, p.id);
   announce = { id: nxt ? nxt.id : null, ts: Date.now() };
@@ -1941,6 +1948,7 @@ function saveDeelnemers(wid){
   if (Object.keys(ind).length && ids.some(id => !ind[id]) && !confirm('Niet alle aangevinkte schutters hebben een boom of kast. Zij zien op geen enkele iPad de schietkaart. Doorgaan?')) return;
   w.deelnemers = ids;
   w.indeling = ind;
+  logActie('Deelnemers gewijzigd', `${w.naam}: ${ids.length} schutters`);
   closeModal();
   saveAll();
   renderInstellingen();
@@ -4053,8 +4061,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v163</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v163</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v164</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v164</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4279,6 +4287,14 @@ function koppelBordHTML(){
     + `<div style="display:flex;gap:10px;flex-wrap:wrap">${pool}${zones}</div>`;
 }
 // het tekenbord van een boom of kast: een rek zoals op de foto, met de iPad en zijn status eronder
+// activiteitenlogboek: belangrijke acties, zichtbaar op de beheerpagina
+async function logActie(actie, detail){
+  try {
+    const u = fbAuth.currentUser;
+    const wie = u ? String(u.email || '').split('@')[0] : '?';
+    await fetch(await fbUrl(SYNC_URL, 'logboek'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tijd: Date.now(), wie, actie, detail: String(detail || '').slice(0, 200) }) });
+  } catch (e) {}
+}
 let koppelWedId = null;
 function rekSVG(){
   let delen = '';
@@ -4348,6 +4364,7 @@ async function ipadWissen(id){
     await fetch(await fbUrl(SYNC_URL, 'ipads/' + id), { method: 'DELETE' });
     await fetch(await fbUrl(SYNC_URL, 'hartslagen/' + id), { method: 'DELETE' });
   } catch (e) { alert('De iPad kon niet worden gewist. Controleer de verbinding en probeer opnieuw.'); return; }
+  logActie('iPad gewist', `${naam} (${id})`);
   const m = getIpadBomen(); delete m[id]; bewaarIpadBomen(m);
   try { localStorage.setItem('winbuck-ipadsGezien', JSON.stringify(gezien.filter(g => g.id !== id))); } catch (e) {}
   const h = hartslagen(); delete h[id];
@@ -4365,6 +4382,7 @@ function koppelBordDrop(ev, loc){
   if (!id) return;
   const m = getIpadBomen();
   if (loc) m[id] = loc; else delete m[id];
+  logActie(loc ? 'iPad gekoppeld' : 'iPad ontkoppeld', `${id} → ${loc || 'niet gekoppeld'}`);
   bewaarIpadBomen(m);
   syncPcUitsturen(true).catch(() => {});
   renderIpadKoppel();
