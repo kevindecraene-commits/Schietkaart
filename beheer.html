@@ -35,6 +35,8 @@ button.ghost{background:#fff;color:var(--groen);border:1px solid var(--groen)}
 input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
 .fout{color:#b8412e;font-size:.9rem;word-break:break-word;margin-top:4px}
 .klein{color:var(--muted);font-size:.85rem;line-height:1.4}
+.splits{display:flex;gap:18px;flex-wrap:wrap}
+.splits>div{flex:1 1 300px;min-width:0}
 a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);border-radius:8px;color:var(--groen);text-decoration:none;font-weight:600}
 #login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #login .kaart{width:min(360px,92vw)}
@@ -106,9 +108,18 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
 
   <section class="kaart breed">
     <h2>Verbruik</h2>
-    <p><a class="knop-link" href="https://console.firebase.google.com/project/schietkaart-rotem/usage" target="_blank" rel="noopener">Exact verbruik openen in Firebase ↗</a></p>
-    <p class="klein">Daar log je in met je eigen Google-account (eigenaar van het project). Dit overzicht haalt geen verbruik op.</p>
-    <p class="klein">Het exacte verbruik zie je in de Firebase-console, onder Realtime Database › Gebruik. De gratis versie staat 10 GB downloads per maand toe. Zet e-mailmeldingen aan via Firebase-meldingen (rechtsboven in de console), zodat je tijdig een waarschuwing krijgt.</p>
+    <div class="splits">
+      <div>
+        <h3>Exact (Firebase)</h3>
+        <p><a class="knop-link" href="https://console.firebase.google.com/project/schietkaart-rotem/usage" target="_blank" rel="noopener">Exact verbruik openen in Firebase ↗</a></p>
+        <p class="klein">Daar log je in met je eigen Google-account (eigenaar van het project). Dit is het officiële cijfer. De gratis versie staat 10 GB downloads per maand toe. Zet e-mailmeldingen aan via Firebase-meldingen (rechtsboven in de console).</p>
+      </div>
+      <div>
+        <h3>Geschat (onze apps)</h3>
+        <div id="verbruikOverzicht"><span class="klein">Laden…</span></div>
+        <p class="klein">Telt wat de pc, de iPads en deze pagina naar de database sturen en ontvangen. Het is een schatting; het officiële cijfer staat links.</p>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -128,6 +139,35 @@ const auth = firebase.auth();
 // alleen binnen de sessie: na het sluiten van de browser moet je opnieuw inloggen
 auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {});
 
+/* verbruik: telt per dag hoeveel gegevens deze app met de database uitwisselt */
+(function(){
+  const vorigeFetch = window.fetch;
+  window.fetch = async function(input, init){
+    const res = await vorigeFetch.apply(this, arguments);
+    try {
+      const adres = String(typeof input === 'string' ? input : (input && input.url) || '');
+      if (adres.indexOf('firebasedatabase.app') !== -1) {
+        const verzonden = init && typeof init.body === 'string' ? init.body.length : 0;
+        const ontvangen = (await res.clone().text()).length;
+        verbruikTel(verzonden + ontvangen);
+      }
+    } catch (e) {}
+    return res;
+  };
+})();
+function verbruikDag(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function verbruikTel(n){ try { const k = 'verbruik-' + verbruikDag(); localStorage.setItem(k, String((Number(localStorage.getItem(k)) || 0) + n)); } catch (e) {} }
+async function verbruikAdres(pad){ return url(pad); }
+async function verbruikVerstuur(){
+  const bron = 'beheer';
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || k.indexOf('verbruik-') !== 0) continue;
+    const dag = k.slice('verbruik-'.length);
+    try { await fetch(await verbruikAdres('verbruik/' + dag + '/' + bron), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: localStorage.getItem(k) }); } catch (e) {}
+  }
+}
+setInterval(verbruikVerstuur, 300000);
 async function url(pad, extra){
   const t = await auth.currentUser.getIdToken();
   return `${BASE}/${pad}.json?${extra ? extra + '&' : ''}auth=${t}`;
@@ -211,6 +251,25 @@ function exportCsv(){
   a.download = 'toestellen-' + new Date().toISOString().slice(0, 10) + '.csv';
   a.click();
 }
+// geschat verbruik per dag en deze maand, uit de tellers van de pc, iPads en deze pagina
+async function toonVerbruik(){
+  const el = document.getElementById('verbruikOverzicht');
+  try {
+    const data = (await ophalen('verbruik')).data || {};
+    const maand = verbruikDag().slice(0, 7);
+    let maandTotaal = 0;
+    Object.keys(data).filter(d => d.indexOf(maand) === 0).forEach(d => Object.values(data[d] || {}).forEach(v => { maandTotaal += Number(v) || 0; }));
+    const mb = b => (b / 1048576).toFixed(2) + ' MB';
+    const dagen = Object.keys(data).sort().reverse().slice(0, 14);
+    const rijen = dagen.map(d => {
+      const bronnen = data[d] || {};
+      const tot = Object.values(bronnen).reduce((t, v) => t + (Number(v) || 0), 0);
+      return `<div class="rij"><span>${d}</span><span>${mb(tot)} · ${Object.keys(bronnen).length} apparaten</span></div>`;
+    }).join('');
+    el.innerHTML = `<div class="rij"><span><b>Deze maand</b></span><span><b>${mb(maandTotaal)}</b> (${(maandTotaal / 10737418240 * 100).toFixed(2)}% van 10 GB)</span></div>`
+      + (rijen || '<div class="klein">Nog geen gegevens.</div>');
+  } catch (e) { el.innerHTML = '<div class="fout">Verbruik laden mislukt: ' + escHtml(e.message) + '</div>'; }
+}
 // activiteitenlogboek: nieuwste eerst, de laatste 40 acties
 async function toonLogboek(){
   const el = document.getElementById('logboek');
@@ -269,6 +328,7 @@ async function ververs(){
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
     toonIpads();
     toonLogboek();
+    toonVerbruik();
     document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
     toonWaarschuwingen();
