@@ -4061,8 +4061,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v168</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v168</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v169</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v169</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4317,7 +4317,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v168';
+const APP_VERSIE = 'v169';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -4455,6 +4455,25 @@ function zetIpadBoom(sel){
   bewaarIpadBomen(m);
   syncPcUitsturen(true).catch(() => {});
 }
+// de schoten en validaties van de huidige wedstrijd, voor de iPads: de pc is de baas
+function bladVoorIpad(w){
+  const blad = {};
+  const laatste = Math.max(1, w.round || 1);
+  const deel = (w.deelnemers || players.map(p => p.id));
+  for (let nr = 1; nr <= laatste; nr++) {
+    blad[nr] = {};
+    deel.forEach(pid => {
+      const e = (w.entries || {})[pid];
+      const schoten = e ? (e.shots || []).filter(s => s.round === nr) : [];
+      blad[nr]['pc-' + pid] = {
+        groot: schoten.filter(s => s.size === 'groot').map(s => s.hit ? 'P' : 'X'),
+        klein: schoten.filter(s => s.size === 'klein').map(s => s.hit ? 'P' : 'X'),
+        validated: !!(e && (e.validated || []).includes(nr))
+      };
+    });
+  }
+  return blad;
+}
 async function syncPcUitsturen(force){
   if (alleenLezen) return false;
   await fotosOmhoog(players.map(p => ({ key: 'pc-' + p.id, foto: p.foto || null, fotoVer: p.fotoVer || (p.foto ? (p.fotoVer = Date.now()) : 0) })));
@@ -4469,6 +4488,7 @@ async function syncPcUitsturen(force){
       vertrokken: (w.vertrokken || []).map(id => 'pc-' + id),
       indeling: Object.fromEntries(Object.entries(w.indeling || {}).map(([id, loc]) => ['pc-' + id, loc])),
       gevalideerd: !!w.gevalideerd,
+      blad: bladVoorIpad(w),
       bomen: Array.isArray(w.bomen) ? w.bomen : []
     }))
   };
