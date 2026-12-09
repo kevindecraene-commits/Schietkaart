@@ -4036,8 +4036,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v156</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v156</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v157</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v157</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4204,6 +4204,7 @@ function mergeIpads(devs){
 }
 let syncIpadTsPer = {};
 async function syncIpadOphalen(){
+  try { const hs = await (await fetch(await fbUrl(SYNC_URL, 'hartslagen'))).json(); if (hs && typeof hs === 'object') localStorage.setItem('winbuck-hartslagen', JSON.stringify(hs)); } catch (e) {}
   // eerst per iPad alleen het tijdstip controleren; de volledige gegevens pas ophalen als er iets nieuws is
   const lijst = await (await fetch(await fbUrl(SYNC_URL, 'ipads', 'shallow=true'))).json();
   const ids = Object.keys(lijst || {});
@@ -4243,13 +4244,13 @@ function koppelBordHTML(){
   const koppel = getIpadBomen();
   // niet-gekoppelde iPads tonen we alleen als ze online zijn; gekoppelde blijven altijd zichtbaar
   const ids = [...new Set([...gezien.map(g => g.id), ...Object.keys(koppel)])]
-    .filter(id => koppel[id] || ipadStatus(gezien.find(g => g.id === id)).kleur === 'groen');
+    .filter(id => koppel[id] || ipadStatus(gezien.find(g => g.id === id), id).kleur === 'groen');
   const kanSlepen = mijnRol === 'beheerder';
   const chip = id => {
     const g = gezien.find(x => x.id === id);
     const naam = (g && g.naam) || 'iPad zonder naam';
     // alles wat niet online is (stil, offline of nog nooit gezien) krijgt een rode kleur
-    const offline = ipadStatus(g).kleur !== 'groen';
+    const offline = ipadStatus(g, id).kleur !== 'groen';
     const rand = offline ? '#d9685a' : '#cfc9b8', bg = offline ? '#fbe4e1' : '#fff', tekst = offline ? '#791f1f' : 'inherit';
     return `<span class="ipad-chip" ${kanSlepen ? 'draggable="true"' : ''} data-ipad="${esc(id)}" ondragstart="event.dataTransfer.setData('text/plain', this.dataset.ipad)" style="display:inline-block;padding:6px 10px;margin:4px;border:1px solid ${rand};border-radius:8px;background:${bg};color:${tekst};cursor:${kanSlepen ? 'grab' : 'default'}">${esc(naam)} <code>${esc(id)}</code></span>`;
   };
@@ -4272,16 +4273,20 @@ function rekSVG(){
     <rect x="8" y="204" width="124" height="10" fill="#7a5a3a"/>
     <rect x="64" y="214" width="12" height="8" fill="#5a4330"/></svg>`;
 }
-function ipadStatus(g){
-  if (!g || !g.laatst) return { kleur: 'grijs', tekst: 'nog niet gezien' };
-  const m = (Date.now() - g.laatst) / 60000;
-  if (m < 15) return { kleur: 'groen', tekst: 'online' };
+// hartslagen: per iPad het laatste "ik leef nog"-moment (apart pad in de database)
+function hartslagen(){ try { return JSON.parse(localStorage.getItem('winbuck-hartslagen') || '{}'); } catch (e) { return {}; } }
+function ipadStatus(g, id){
+  const sleutel = id || (g && g.id);
+  const laatst = Math.max((g && g.laatst) || 0, (sleutel && hartslagen()[sleutel]) || 0);
+  if (!laatst) return { kleur: 'grijs', tekst: 'nog niet gezien' };
+  const m = (Date.now() - laatst) / 60000;
+  if (m < 1) return { kleur: 'groen', tekst: 'online' };
   if (m < 120) return { kleur: 'oranje', tekst: 'stil ' + Math.round(m) + ' min' };
   return { kleur: 'rood', tekst: 'offline' };
 }
 function ipadChip(id, gezien){
   const g = gezien.find(x => x.id === id);
-  const st = ipadStatus(g);
+  const st = ipadStatus(g, id);
   const kanSlepen = mijnRol === 'beheerder';
   const kleuren = { groen: ['#eaf5e4', '#7fb069', '#27500a'], oranje: ['#fdf0dc', '#e0a04a', '#633806'], rood: ['#fbe4e1', '#d9685a', '#791f1f'], grijs: ['#f1f0ec', '#b8b5aa', '#444441'] };
   const [bg, rand, tekst] = kleuren[st.kleur] || kleuren.grijs;
@@ -4303,7 +4308,7 @@ function renderKoppelView(){
     : locs.map(loc => {
         const hangt = Object.keys(koppel).filter(id => koppel[id] === loc);
         const rangen = { groen: 0, oranje: 1, rood: 2, grijs: 3 };
-        const slechtste = hangt.map(id => ipadStatus(gezien.find(x => x.id === id))).sort((a, b) => rangen[b.kleur] - rangen[a.kleur])[0];
+        const slechtste = hangt.map(id => ipadStatus(gezien.find(x => x.id === id), id)).sort((a, b) => rangen[b.kleur] - rangen[a.kleur])[0];
         const kader = slechtste ? { groen: '#639922', oranje: '#BA7517', rood: '#E24B4A', grijs: '#888780' }[slechtste.kleur] : '#cfc9b8';
         return `<div class="rek" data-loc="${esc(loc)}" ondragover="event.preventDefault()" ondrop="koppelBordDrop(event, this.dataset.loc)" style="flex:0 0 190px;border:2px dashed #cfc9b8;border-top:6px solid ${kader};border-radius:12px;padding:12px;text-align:center;background:#fbfaf6">
           ${rekSVG()}
@@ -4392,6 +4397,8 @@ document.getElementById('syncPcNu') && document.getElementById('syncPcNu').addEv
   catch (e) { syncStatus('Synchroniseren mislukt: ' + (e && e.message ? e.message : 'onbekende fout')); }
 });
 setInterval(syncRonde, 6000);
+// het koppelen-tabblad ververst de statussen mee
+setInterval(() => { const v = document.getElementById('view-koppelen'); if (v && v.classList.contains('active')) renderKoppelView(); }, 15000);
 setTimeout(syncRonde, 1500);
 
 /* ---------- back-up naar Google Drive ---------- */
