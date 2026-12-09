@@ -57,6 +57,11 @@ input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;
 
 <main class="raster">
   <section class="kaart breed">
+    <h2>Overzicht</h2>
+    <div id="kpi" class="grafieken-rij"><span class="klein">Laden…</span></div>
+  </section>
+
+  <section class="kaart breed">
     <h2>Waarschuwingen</h2>
     <div id="waarschuwingen"><span class="klein">Laden…</span></div>
   </section>
@@ -183,13 +188,40 @@ function toonWaarschuwingen(){
   el.innerHTML = tekst;
 }
 
+let ipadFilter = 'alle';
+function zetFilter(f){ ipadFilter = f; toonIpads(); }
+function toonIpads(){
+  const lijst = window.ipadLijst || [];
+  const online = lijst.filter(i => i.online).length;
+  const pcD = (window.statusNu && window.statusNu.pc) || {};
+  document.getElementById('kpi').innerHTML =
+    `<div class="kaart"><div class="klein">iPads online</div><div style="font-size:1.8rem;font-weight:700">${online} van ${lijst.length}</div></div>`
+    + `<div class="kaart"><div class="klein">Laatste back-up</div><div style="font-size:1.1rem;font-weight:700">${leeftijd(pcD.backup)}</div></div>`
+    + `<div class="kaart"><div class="klein">Pc laatst gesynchroniseerd</div><div style="font-size:1.1rem;font-weight:700">${leeftijd(pcD.laatste)}</div></div>`;
+  const knop = (f, tekst) => `<button class="${ipadFilter === f ? '' : 'ghost'}" onclick="zetFilter('${f}')">${tekst}</button>`;
+  const zichtbaar = lijst.filter(i => ipadFilter === 'alle' || (ipadFilter === 'online' ? i.online : !i.online));
+  document.getElementById('ipadLijst').innerHTML =
+    `<div class="acties" style="margin:8px 0">${knop('alle', 'Alle (' + lijst.length + ')')}${knop('online', 'Online (' + online + ')')}${knop('niet', 'Niet online (' + (lijst.length - online) + ')')}</div>`
+    + (zichtbaar.map(i => `<div class="apparaat"><strong><span class="lamp ${i.online ? 'groen' : 'rood'}"></span>${escHtml(i.naam)}</strong>`
+      + rij('Boom of kast', escHtml(i.data.boom || 'onbekend'))
+      + rij('Laatste contact', leeftijd(i.hart))
+      + rij('Laatste synchronisatie', leeftijd(i.data.laatste))
+      + rij('Status', i.data.staat === 'fout' ? 'Fout' : i.data.staat === 'ok' ? 'In orde' : 'Onbekend')
+      + '</div>').join('') || '<div class="klein">Geen iPads in deze lijst.</div>');
+}
+
 async function ververs(){
   if (!auth.currentUser) return;
   try {
     const pc = await ophalen('status/pc');
     const sleutels = Object.keys((await ophalen('status')).data || {}).filter(k => k.startsWith('ipad-'));
-    const ipads = await Promise.all(sleutels.map(k => ophalen('status/' + k).then(r => ({ naam: 'iPad ' + ((r.data || {}).boom || k), data: r.data || {} }))));
-    document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + ipads.map(i => apparaatBlok(i.naam, i.data)).join('');
+    const ipads = await Promise.all(sleutels.map(k => ophalen('status/' + k).then(r => ({ naam: (r.data || {}).naam || 'iPad ' + k.slice(5), data: r.data || {}, sleutel: k.slice(5) }))));
+    // het laatste contact van elke iPad komt uit de hartslag (elke 15 seconden)
+    const hs = (await ophalen('hartslagen')).data || {};
+    window.ipadLijst = ipads.map(i => { const hart = hs[i.sleutel] || 0; return { ...i, hart, online: hart > 0 && minuten(hart) < 1 }; });
+    document.getElementById('sync').innerHTML = apparaatBlok('Pc', pc.data) + '<div id="ipadLijst"></div>';
+    window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
+    toonIpads();
     document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
     toonWaarschuwingen();
