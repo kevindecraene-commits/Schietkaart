@@ -399,6 +399,7 @@ body.sb td.tot{color:var(--accent)}
         <select id="wedSelect" style="flex:1;min-width:180px"></select>
         <button class="ghost" id="bomenKnop">🌳 Bomen</button>
         <button class="ghost" id="rondeInstBtn">✏ Ronde instellen</button>
+        <select id="rondeKeuze" hidden onchange="rondeKiezen(this.value)" title="Ronde kiezen (alleen beheerder of wedstrijdleider)"></select>
         <button id="nieuweRondeBtn">+ Nieuwe ronde</button>
         <button class="ghost" id="openSbBtn">🖥 Scorebord op 2e scherm</button>
       </div>
@@ -1718,6 +1719,10 @@ function toggle(pid){
   saveAll();
   renderPunten();
 }
+async function rondeKiezen(nr){
+  if (!['beheerder', 'wedstrijdleider'].includes(mijnRol)) { alert('Alleen de beheerder of wedstrijdleider kan de ronde wijzigen.'); renderPunten(); return; }
+  await setRound(nr);
+}
 async function setRound(nr){
   const w = curWed();
   if (!(await afgeslotenOk(w, 'de ronde te wijzigen'))) return;
@@ -1993,6 +1998,15 @@ function renderWedBar(){
   meta.className = 'wedmeta' + (w.gevalideerd ? ' ok' : '');
   document.getElementById('rondeInstBtn').disabled = w.gevalideerd;
   document.getElementById('nieuweRondeBtn').disabled = w.gevalideerd;
+  {
+    // rondekeuze: alleen beheerder of wedstrijdleider
+    const rk = document.getElementById('rondeKeuze');
+    const mag = ['beheerder', 'wedstrijdleider'].includes(mijnRol);
+    rk.hidden = !mag;
+    const hoogste = Math.max(...Object.keys(w.rondes || {}).map(Number), w.round || 1, maxRoundW(w));
+    rk.innerHTML = Array.from({ length: hoogste }, (_, i) => `<option value="${i + 1}" ${i + 1 === (w.round || 1) ? 'selected' : ''}>Ronde ${i + 1}</option>`).join('');
+    rk.disabled = w.gevalideerd;
+  }
   {
     const klaar = players.length > 0 && players.every(p => getE(w, p.id).validated.includes(w.round || 1));
     const ingesteld = !!(w.rondes || {})[w.round || 1];
@@ -4036,8 +4050,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v158</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v158</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v159</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v159</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
