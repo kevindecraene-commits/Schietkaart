@@ -1677,29 +1677,59 @@ function hideNextBanner(){
 }
 
 /* ---------- rondes: aantal buks instellen ---------- */
+// per kast (of boom) een eigen aantal buks; zonder eigen aantal geldt het gewone aantal van de ronde
+function rondeVoor(w, nr, loc){
+  const r = (w.rondes || {})[nr];
+  if (!r) return null;
+  if (loc && r.kast && r.kast[loc]) return r.kast[loc];
+  return r;
+}
 function openRondeModal(modus, nr){
   const w = curWed();
   const huidig = (w.rondes || {})[nr] || { groot: 0, klein: 0 };
   const nieuw = modus === 'nieuw';
-  document.getElementById('modalBox').innerHTML = `
-    <h2>${nieuw ? `Nieuwe ronde ${nr}` : `Ronde ${nr} instellen`}</h2>
-    <p>Hoeveel buks worden er in deze ronde geschoten?</p>
+  const locs = actieveBomen(w);
+  const titel = nieuw ? `Nieuwe ronde ${nr}` : `Ronde ${nr} instellen`;
+  let velden;
+  if (locs.length >= 2) {
+    // meerdere kasten of bomen: per kast het aantal buks
+    velden = '<p>Hoeveel buks wordt er per kast of boom geschoten?</p>' + locs.map((l, i) => {
+      const v = (huidig.kast && huidig.kast[l]) || huidig;
+      return `<div class="field"><span>${esc(l)} · grote buks</span><input type="number" class="rG2" data-i="${i}" min="0" step="1" value="${v.groot || 0}"></div>`
+        + `<div class="field"><span>${esc(l)} · kleine buks</span><input type="number" class="rK2" data-i="${i}" min="0" step="1" value="${v.klein || 0}"></div>`;
+    }).join('');
+  } else {
+    velden = `<p>Hoeveel buks worden er in deze ronde geschoten?</p>
     <div class="field"><span>Grote buks</span><input type="number" id="rG" min="0" step="1" value="${huidig.groot}"></div>
-    <div class="field"><span>Kleine buks</span><input type="number" id="rK" min="0" step="1" value="${huidig.klein}"></div>
+    <div class="field"><span>Kleine buks</span><input type="number" id="rK" min="0" step="1" value="${huidig.klein}"></div>`;
+  }
+  document.getElementById('modalBox').innerHTML = `
+    <h2>${titel}</h2>
+    ${velden}
     <div class="actions">
       <button class="ghost" onclick="closeModal()">Annuleren</button>
       <button onclick="saveRonde(${nr})">${nieuw ? 'Start ronde' : 'Opslaan'}</button>
     </div>`;
   document.getElementById('modal').hidden = false;
-  setTimeout(() => document.getElementById('rG').focus(), 50);
+  setTimeout(() => { const f = document.getElementById('rG') || document.querySelector('.rG2'); if (f) f.focus(); }, 50);
 }
 async function saveRonde(nr){
   const w = curWed();
   if (!(await afgeslotenOk(w, 'de rondes te wijzigen'))) return;
-  const g = Math.max(0, parseInt(document.getElementById('rG').value, 10) || 0);
-  const k = Math.max(0, parseInt(document.getElementById('rK').value, 10) || 0);
+  const schoon = v => Math.max(0, parseInt(v, 10) || 0);
   w.rondes = w.rondes || {};
-  w.rondes[nr] = { groot: g, klein: k };
+  const locs = actieveBomen(w);
+  if (locs.length >= 2 && document.querySelector('.rG2')) {
+    const kast = {};
+    locs.forEach((l, i) => {
+      const g = document.querySelector(`.rG2[data-i="${i}"]`), k = document.querySelector(`.rK2[data-i="${i}"]`);
+      kast[l] = { groot: schoon(g && g.value), klein: schoon(k && k.value) };
+    });
+    const vals = Object.values(kast);
+    w.rondes[nr] = { groot: Math.max(...vals.map(v => v.groot)), klein: Math.max(...vals.map(v => v.klein)), kast };
+  } else {
+    w.rondes[nr] = { groot: schoon(document.getElementById('rG').value), klein: schoon(document.getElementById('rK').value) };
+  }
   closeModal();
   setRound(nr);
 }
@@ -1739,8 +1769,8 @@ async function setRound(nr){
   saveAll();
   renderPunten();
 }
-function rondeStatus(w, e, size){
-  const r = (w.rondes || {})[e.round];
+function rondeStatus(w, e, size, pid){
+  const r = rondeVoor(w, e.round, pid != null ? (w.indeling || {})[pid] : null);
   const gebruikt = e.shots.filter(s => s.round === e.round && s.size === size).length;
   const max = !r ? 0 : (size === 'groot' ? r.groot : r.klein);
   return { gebruikt, max, vol: !r || gebruikt >= max };
@@ -1755,7 +1785,7 @@ async function shoot(pid, size, hit){
     alert(`Stel eerst het aantal buks in voor ronde ${e.round} (✏ Ronde instellen).`);
     return;
   }
-  if (rondeStatus(w, e, size).vol) {
+  if (rondeStatus(w, e, size, pid).vol) {
     alert(`${p ? p.name : 'Deze schutter'} heeft al alle ${size === 'groot' ? 'grote' : 'kleine'} buks van ronde ${e.round} geschoten.`);
     return;
   }
@@ -2070,8 +2100,8 @@ function renderSchutters(){
     const c = countsE(e, e.round);
     const vert = (w.vertrokken || []).includes(p.id);
     const dis = (locked || vert) ? 'disabled' : '';
-    const sG = rondeStatus(w, e, 'groot');
-    const sK = rondeStatus(w, e, 'klein');
+    const sG = rondeStatus(w, e, 'groot', p.id);
+    const sK = rondeStatus(w, e, 'klein', p.id);
     const dG = (locked || sG.vol || vert) ? 'disabled' : '';
     const dK = (locked || sK.vol || vert) ? 'disabled' : '';
     const rr = (w.rondes || {})[e.round] || { groot: 0, klein: 0 };
@@ -2968,7 +2998,7 @@ function kaartKlik(pid, nr, size, i){
   const e = ensureE(w, pid);
   if (e.validated.includes(nr)) return;
   const idxs = kaartIdxs(e, nr, size);
-  const max = ((w.rondes || {})[nr] || {})[size] || 0;
+  const max = (rondeVoor(w, nr, (w.indeling || {})[pid]) || {})[size] || 0;
   if (i < idxs.length) {
     const s = e.shots[idxs[i]];
     if (s.hit) s.hit = false;
@@ -4061,8 +4091,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v169</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v169</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v170</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v170</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4135,7 +4165,15 @@ function syncIpadBinnenhalen(d){
     // een afgesloten wedstrijd neemt geen gegevens meer van de iPad over
     if (w.gevalideerd) return;
     const geldig = Object.fromEntries(Object.entries(iw.rondes || {}).filter(([k, v]) => v && typeof v === 'object'));
-    w.rondes = { ...(w.rondes || {}), ...geldig };
+    // per kast: de pc wint wat hij al per kast heeft ingesteld; de iPad vult de rest aan
+    Object.entries(geldig).forEach(([nr, ir]) => {
+      const loc = w.rondes[nr];
+      const { kast: iKast, ...basis } = ir;
+      if (!loc || !loc.kast) { w.rondes[nr] = basis; return; }
+      const kast = { ...(iKast || {}), ...loc.kast };
+      const vals = Object.values(kast);
+      w.rondes[nr] = vals.length ? { groot: Math.max(...vals.map(v => v.groot || 0)), klein: Math.max(...vals.map(v => v.klein || 0)), kast } : basis;
+    });
     if (iw.locatie) w.locatie = iw.locatie;
     const ids = arr(iw.deelnemers).map(k => sleutel[k]).filter(Boolean);
     w.deelnemers = [...new Set([...(w.deelnemers || []), ...ids])];
@@ -4317,7 +4355,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v169';
+const APP_VERSIE = 'v170';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5043,7 +5081,7 @@ function schietCellen(e, soort, n, nr = e.round){
   return `<div class="sb-cel-rij"><small>${soort === 'groot' ? 'Grote buks' : 'Kleine buks'}</small><div class="sb-cel-wrap">${cellen}</div></div>`;
 }
 function schietHTML(w, p, e){
-  const r = (w.rondes || {})[e.round];
+  const r = rondeVoor(w, e.round, (w.indeling || {})[p.id]) || {};
   const gU = e.shots.filter(s => s.round === e.round && s.size === 'groot').length;
   const kU = e.shots.filter(s => s.round === e.round && s.size === 'klein').length;
   const geraakt = e.shots.filter(s => s.round === e.round && s.hit).length;
