@@ -17,10 +17,10 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
-.wrap{max-width:760px;margin:0 auto;padding:16px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
 header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;transition:box-shadow .3s}
 header.scrolled{box-shadow:0 2px 12px rgba(0,0,0,.08)}
-header .inner{max-width:760px;margin:0 auto;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header .inner{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 h1{font-size:1.2rem;color:var(--accent);margin:0}
 .brand{display:flex;align-items:center;gap:10px}
 .hlogo{height:44px;width:auto;display:block}
@@ -4061,8 +4061,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v164</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v164</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v165</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v165</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4857,6 +4857,15 @@ async function beheerderBevestigenPc(rollen = ['beheerder']){
 const VIEWS = ['punten', 'overzicht', 'kaart', 'koppelen', 'statistieken', 'wedstrijden', 'instellingen', 'scorebord'];
 const isSbWindow = location.hash === '#scorebord';
 let instOntgrendeld = false;
+// De hele pc-app schaalt mee met het scherm: op een groter scherm worden letters en knoppen groter.
+// Basis is 1280 x 760 pixels; op het scorebord en in het scorebordvenster gebeurt niets.
+function schaalPc(){
+  const body = document.body;
+  if (isSbWindow || body.classList.contains('sb')) { body.style.zoom = ''; return; }
+  const z = Math.min(innerWidth / 1280, innerHeight / 760);
+  body.style.zoom = String(Math.max(0.9, Math.min(1.6, Math.round(z * 100) / 100)));
+}
+window.addEventListener('resize', schaalPc);
 function showView(){
   const h = location.hash.replace('#', '');
   const name = VIEWS.includes(h) ? h : 'punten';
@@ -4873,6 +4882,7 @@ function showView(){
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.dataset.view === name));
   document.body.classList.toggle('sb', name === 'scorebord');
+  schaalPc();
   if (name === 'wedstrijden') { renderWedBeheer(); }
   else if (name === 'instellingen') renderInstellingen();
   else if (name === 'overzicht') renderOverzicht();
