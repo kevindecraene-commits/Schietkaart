@@ -535,7 +535,9 @@ function vraagBeheerder(){
 // een tweede verbinding, zodat het controleren de sessie van de ingelogde gebruiker niet verandert
 function bevestigAuth(){
   const app = firebase.apps.find(a => a.name === 'bevestig') || firebase.initializeApp(FB_CONFIG, 'bevestig');
-  return app.auth();
+  const auth = app.auth();
+  auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {});
+  return auth;
 }
 async function beheerderBevestigen(){
   if (!FIREBASE_URL) return true;
