@@ -35,6 +35,7 @@ button.ghost{background:#fff;color:var(--groen);border:1px solid var(--groen)}
 input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
 .fout{color:#b8412e;font-size:.9rem;word-break:break-word;margin-top:4px}
 .klein{color:var(--muted);font-size:.85rem;line-height:1.4}
+a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);border-radius:8px;color:var(--groen);text-decoration:none;font-weight:600}
 #login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #login .kaart{width:min(360px,92vw)}
 </style>
@@ -94,6 +95,8 @@ input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;
 
   <section class="kaart breed">
     <h2>Verbruik</h2>
+    <p><a class="knop-link" href="https://console.firebase.google.com/project/schietkaart-rotem/usage" target="_blank" rel="noopener">Exact verbruik openen in Firebase ↗</a></p>
+    <p class="klein">Daar log je in met je eigen Google-account (eigenaar van het project). Dit overzicht haalt geen verbruik op.</p>
     <p class="klein">Het exacte verbruik zie je in de Firebase-console, onder Realtime Database › Gebruik. De gratis versie staat 10 GB downloads per maand toe. Zet e-mailmeldingen aan via Firebase-meldingen (rechtsboven in de console), zodat je tijdig een waarschuwing krijgt.</p>
   </section>
 </main>
