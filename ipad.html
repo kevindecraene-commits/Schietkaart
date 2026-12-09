@@ -78,6 +78,10 @@ tr.gestopt td{background:#f3f3f3;color:#888}
 tr.gestopt td.naam button{color:#888}
 .cel{width:100%;height:clamp(34px,6.2vh,56px);border:0;background:transparent;font-family:Georgia,serif;font-size:clamp(1.2rem,3vh,1.9em);font-style:italic;font-weight:700;color:#222;padding:0}
 .cel.p{color:var(--p)}
+/* de schutter die nu aan de beurt is, of die je aanpast, krijgt meer ruimte */
+table.korps tr.uitgelicht td{background:#f4f8f2}
+table.korps tr.uitgelicht td.naam button{font-size:clamp(1.1rem,3.6vw,1.8rem)}
+table.korps tr.uitgelicht .cel{height:100%;min-height:44px;font-size:clamp(1.5rem,4.2vh,2.4em)}
 .cel.x{color:var(--x)}
 .cel:disabled{opacity:1}
 .cel:disabled:not(.p):not(.x){background:#e4e1d8;color:#9a9a9a}
@@ -305,8 +309,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v86</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v86</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v87</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v87</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -342,6 +346,7 @@ const KEY = 'schietkaart-ipad-v5';
 let st = laad() || { ver: '', roster: [], wedstrijden: [], actief: null, nr: 1, teller: 1, bijgewerkt: 0 };
 let bmNieuw = false;
 let pendingFoto = null; // foto die bij de nieuwe schutter hoort
+let uitgelichtKey = null; // rij die je net aanpast (null = de schutter die aan de beurt is)
 let schutterRijKey = null; // rij waarvoor de schutterkeuze geopend is (null = nieuwe rij)
 
 function laad(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
@@ -445,7 +450,7 @@ async function fbStatus(velden){
   try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad-' + toestelId()), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...velden, boom: getMijnLocatie() || 'onbekend', naam: toestelNaam(), versie: APP_VERSIE, wachtrij: wachtrijAantal(), fouten: lokaalLees('schietkaart-fouten', '[]') }) }); } catch (e) {}
 }
 // versie van deze app (ophogen bij elke wijziging); wordt naar het beheerdashboard gestuurd
-const APP_VERSIE = 'v86';
+const APP_VERSIE = 'v87';
 function lokaalLees(k, std){ try { return JSON.parse(localStorage.getItem(k) || std); } catch (e) { return JSON.parse(std); } }
 function wachtrijAantal(){ return Number(localStorage.getItem('schietkaart-wachtrij') || 0); }
 function wachtrijZet(n){ try { localStorage.setItem('schietkaart-wachtrij', String(n)); } catch (e) {} }
@@ -814,6 +819,7 @@ function kiesSchutter(key){
   } else if (!w.deelnemers.includes(key)) {
     w.deelnemers.push(key);
   }
+  uitgelichtKey = null;
   document.getElementById('schutterModal').hidden = true;
   bewaar();
 }
@@ -852,7 +858,7 @@ function wijzigSchot(key, soort, i){
   if (!w || w.gevalideerd) return;
   const r = rijData(w, st.nr, key);
   if (r.validated || gestoptVoor(w, key)) return;
-  if (i < r[soort].length) openSchotKeuze(key, soort, i, true);
+  if (i < r[soort].length) { uitgelichtKey = key; openSchotKeuze(key, soort, i, true); }
 }
 function gestoptVoor(w, key){ return typeof isGestopt === 'function' && isGestopt(w, key); }
 function openSchotKeuze(key, soort, i, wijzig){
@@ -875,7 +881,7 @@ function kiesSchot(waarde){
   sluitSchot();
   bewaar();
 }
-function sluitSchot(){ schotDoel = null; document.getElementById('schotModal').hidden = true; }
+function sluitSchot(){ schotDoel = null; uitgelichtKey = null; document.getElementById('schotModal').hidden = true; }
 // Foto van de schutter: verkleind en bij de schutter opgeslagen
 function kiesFoto(key){
   const i = document.getElementById('fotoIn');
@@ -1122,6 +1128,7 @@ function render(){
   document.getElementById('blad').hidden = false;
   // alleen de schutter die nu aan de beurt is, kan vakjes invullen; de rest is grijs
   const beurtKey = (w.deelnemers || []).find(k => !rijData(w, st.nr, k).validated && !isGestopt(w, k));
+  const uitKey = uitgelichtKey && (w.deelnemers || []).includes(uitgelichtKey) ? uitgelichtKey : beurtKey;
   const m = maxVoor(w, st.nr);
   document.getElementById('titelTekst').textContent = `${w.naam} · ${datumNL(w.datum)} · ${w.locatie || 'Kast'} · Ronde ${st.nr}`;
   document.getElementById('rondeBadge').textContent = `Ronde ${st.nr} · ${m.groot} groot · ${m.klein} klein`;
@@ -1148,7 +1155,7 @@ function render(){
       const r = rijData(w, st.nr, key);
       let raak = 0;
       const gestopt = isGestopt(w, key);
-      html += `<tr class="${r.validated ? 'vast' : ''} ${gestopt ? 'gestopt' : ''}">`;
+      html += `<tr data-key="${key}" class="${r.validated ? 'vast' : ''} ${gestopt ? 'gestopt' : ''} ${key === uitKey ? 'uitgelicht' : ''}">`;
       html += `<td class="naam">${esc(naamVan(key))}</td>`;
       html += `<td class="volg">${ri + 1}</td>`;
       blokken.forEach(b => {
@@ -1175,7 +1182,7 @@ function render(){
   passRijenAan();
 }
 // Tik op een naam: kies een andere schutter voor die rij
-function openRijKeuze(key){ schutterRijKey = key; openSchutterKeuze(); }
+function openRijKeuze(key){ schutterRijKey = key; uitgelichtKey = key; openSchutterKeuze(); }
 
 // Verdeel de beschikbare hoogte over de schutters, zodat alles op het scherm past
 function passRijenAan(){
@@ -1185,8 +1192,10 @@ function passRijenAan(){
   const kop = tabel.querySelector('thead');
   const rijen = tabel.querySelectorAll('tbody tr');
   const beschikbaar = wrap.clientHeight - (kop ? kop.offsetHeight : 0) - 4;
-  const per = Math.max(40, Math.floor(beschikbaar / Math.max(1, rijen.length)));
-  rijen.forEach(r => { r.style.height = per + 'px'; });
+  // de uitgelichte rij krijgt ongeveer twee keer de hoogte van de andere rijen
+  const gewicht = r => r.classList.contains('uitgelicht') ? 2.2 : 1;
+  const totaal = Array.from(rijen).reduce((t, r) => t + gewicht(r), 0) || 1;
+  rijen.forEach(r => { r.style.height = Math.max(40, Math.floor(beschikbaar * gewicht(r) / totaal)) + 'px'; });
 }
 window.addEventListener('resize', passRijenAan);
 window.addEventListener('orientationchange', () => setTimeout(passRijenAan, 200));
@@ -1215,7 +1224,7 @@ document.getElementById('bmAnnuleer').addEventListener('click', annuleerBuks);
 document.getElementById('schutterKnop').addEventListener('click', () => { schutterRijKey = null; openSchutterKeuze(); });
 
 document.getElementById('zoekVeld').addEventListener('input', toonLijst);
-document.getElementById('smSluit').addEventListener('click', () => { document.getElementById('schutterModal').hidden = true; });
+document.getElementById('smSluit').addEventListener('click', () => { document.getElementById('schutterModal').hidden = true; uitgelichtKey = null; render(); });
 document.getElementById('smNieuw').addEventListener('click', voegNieuweSchutter);
 document.getElementById('nieuwNaam').addEventListener('keydown', e => { if (e.key === 'Enter') voegNieuweSchutter(); });
 document.getElementById('kopKnop').addEventListener('click', () => document.body.classList.toggle('toonKop'));
