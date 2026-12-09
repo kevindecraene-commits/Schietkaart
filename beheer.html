@@ -44,7 +44,7 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
 </head>
 <body>
 <header class="kop">
-  <div><h1>Beheer Schietkaart</h1><div class="sub">Alleen-lezen overzicht · hier wijzig je niets</div></div>
+  <div><h1>Beheer Schietkaart<span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span></h1><div class="sub">Alleen-lezen overzicht · hier wijzig je niets</div></div>
   <div class="acties"><span id="bijgewerkt" class="klein"></span><button class="ghost" onclick="ververs()">↻ Verversen</button><button class="ghost" onclick="uitloggen()">Uitloggen</button></div>
 </header>
 
@@ -169,7 +169,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v12';
+const APP_VERSIE = 'v13';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -187,7 +187,8 @@ const APP_VERSIE = 'v12';
       if (m && m[1] !== APP_VERSIE) meld();
     } catch (e) {}
   }
-  setInterval(controleer, 60000);
+  document.querySelectorAll('.app-versie').forEach(e => { e.textContent = APP_VERSIE; });
+setInterval(controleer, 60000);
 })();
 async function url(pad, extra){
   const t = await auth.currentUser.getIdToken();
