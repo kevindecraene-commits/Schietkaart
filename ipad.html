@@ -137,6 +137,11 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 </head>
 <body>
+<div id="qrScan" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+  <div style="color:#fff;font-size:1.2rem;font-weight:600">Richt de camera op de QR-code van de kast</div>
+  <video id="qrVideo" muted playsinline style="width:min(520px,90vw);max-height:60vh;border-radius:14px;border:3px solid #fff;background:#000"></video>
+  <button onclick="stopQrScan()" style="font-size:1.1rem;padding:10px 22px">Annuleren</button>
+</div>
 
 <header>
   <h1 id="kop">Schietkaart</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px;align-self:center"></span>
@@ -147,6 +152,7 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
     <span class="badge" id="rondeBadge"></span>
     <button class="stap" id="rVolgende">▶</button>
     <button class="ghost" id="rNieuw">+ Nieuwe ronde</button>
+    <button class="ghost" id="qrKnop" onclick="startQrScan()">📷 Koppelen</button>
     <button class="ghost" id="schermKnop" title="Volledig scherm">⛶ Volledig scherm</button>
     <button class="ghost" id="koppelKnop" title="Instellingen">⚙</button>
     <button class="ghost" id="ophaalKnop" title="Alles nu ophalen van de pc">⟳ Ophalen</button>
@@ -362,8 +368,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v93</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v93</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v94</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v94</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -387,7 +393,7 @@ fbAuth.onAuthStateChanged(async u => {
   if (!u) { m.hidden = false; loginFormTonen(); return; }
   const toegang = await rolControleren(u);
   await wachtMinimaal();
-  if (toegang) { m.hidden = true; naamVragen(); return; }
+  if (toegang) { m.hidden = true; naamVragen(); koppelUitAdres(); return; }
   await fbAuth.signOut();
   m.hidden = false; loginFormTonen();
   document.getElementById('loginMeld').textContent = 'Dit account heeft geen toegang. Vraag de beheerder om een rol.';
@@ -510,7 +516,7 @@ async function fbStatus(velden){
   try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad-' + toestelId()), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...velden, boom: getMijnLocatie() || 'onbekend', naam: toestelNaam(), versie: APP_VERSIE, wachtrij: wachtrijAantal(), fouten: lokaalLees('schietkaart-fouten', '[]') }) }); } catch (e) {}
 }
 // versie van deze app (ophogen bij elke wijziging); wordt naar het beheerdashboard gestuurd
-const APP_VERSIE = 'v93';
+const APP_VERSIE = 'v94';
 function lokaalLees(k, std){ try { return JSON.parse(localStorage.getItem(k) || std); } catch (e) { return JSON.parse(std); } }
 function wachtrijAantal(){ return Number(localStorage.getItem('schietkaart-wachtrij') || 0); }
 function wachtrijZet(n){ try { localStorage.setItem('schietkaart-wachtrij', String(n)); } catch (e) {} }
@@ -586,6 +592,79 @@ async function wwWijzigen(){
 // eerste keer op deze iPad: vraag een naam (bijvoorbeeld Boom i-1), zodat de pc hem herkent
 // pas na het inloggen, zodat de pop-up niet achter het inlogscherm verdwijnt
 // controleert of een andere iPad deze naam al heeft (hoofdletters maken niet uit)
+// ---------- koppelen met QR-code ----------
+// de iPad scant de code van een kast op de pc, neemt de naam van de kast over en vraagt de koppeling aan
+let qrStroom = null;
+function laadScriptIpad(src){
+  return new Promise((ok, nok) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => nok(new Error('laden mislukt'));
+    document.head.appendChild(s);
+  });
+}
+async function startQrScan(){
+  if (!fbIngelogd()) { alert('Log eerst in.'); return; }
+  try { await laadScriptIpad('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'); }
+  catch (e) { alert('De scanner kon niet worden geladen. Controleer de verbinding.'); return; }
+  const ov = document.getElementById('qrScan');
+  ov.hidden = false;
+  const video = document.getElementById('qrVideo');
+  try {
+    qrStroom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch (e) { stopQrScan(); alert('Geen toegang tot de camera. Sta de camera toe in de instellingen van Safari.'); return; }
+  video.srcObject = qrStroom;
+  video.setAttribute('playsinline', '');
+  await video.play().catch(() => {});
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  const stap = () => {
+    if (!qrStroom) return;
+    if (video.readyState >= 2 && video.videoWidth) {
+      const sch = Math.min(1, 640 / video.videoWidth);
+      c.width = Math.round(video.videoWidth * sch); c.height = Math.round(video.videoHeight * sch);
+      g.drawImage(video, 0, 0, c.width, c.height);
+      const code = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+      if (code && code.data) { stopQrScan(); verwerkQr(code.data); return; }
+    }
+    requestAnimationFrame(stap);
+  };
+  requestAnimationFrame(stap);
+}
+function stopQrScan(){
+  if (qrStroom) qrStroom.getTracks().forEach(t => t.stop());
+  qrStroom = null;
+  const ov = document.getElementById('qrScan'); if (ov) ov.hidden = true;
+}
+function leesKoppelCode(tekst){
+  const i = String(tekst).indexOf('#koppel=');
+  if (i < 0) return null;
+  try { const v = JSON.parse(decodeURIComponent(tekst.slice(i + 8))); return v && v.loc && v.token ? v : null; } catch (e) { return null; }
+}
+async function verwerkQr(tekst){
+  const v = leesKoppelCode(tekst);
+  if (!v) { alert('Dit is geen koppelcode van de schietkaart.'); return; }
+  if (!confirm(`Deze iPad koppelen aan "${v.loc}"?\n\nDe iPad krijgt dan ook de naam "${v.loc}".`)) return;
+  // de naam van de kast overnemen; staat die al op een andere iPad, dan een nummer erachter
+  let naam = v.loc, n = 2;
+  while (await naamBezet(naam)) naam = `${v.loc} (${n++})`;
+  try { localStorage.setItem('schietkaart-toestelnaam', naam); } catch (e) {}
+  st.koppelVerzoek = { loc: v.loc, token: v.token, tijd: Date.now() };
+  bewaar();
+  fbStatus({ naam });
+  toonMelding(`Koppelen aan ${v.loc}… even wachten op de pc.`);
+}
+function toonMelding(tekst){
+  let b = document.getElementById('qrMelding');
+  if (!b) { b = document.createElement('div'); b.id = 'qrMelding'; b.className = 'banner'; document.body.appendChild(b); }
+  b.textContent = tekst; b.hidden = false;
+  clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 6000);
+}
+// geopend via de camera-app (adres met #koppel=): na het inloggen hetzelfde doen als bij scannen
+function koppelUitAdres(){
+  if (location.hash.indexOf('#koppel=') !== 0 || !fbIngelogd()) return;
+  const tekst = location.href;
+  history.replaceState(null, '', location.pathname);
+  verwerkQr(tekst);
+}
 async function naamBezet(naam){
   const n = String(naam).trim().toLowerCase();
   try {
@@ -600,7 +679,8 @@ async function naamBezet(naam){
 }
 async function naamVragen(){
   if (!FIREBASE_URL || localStorage.getItem('schietkaart-toestelnaam')) return;
-  let naam = prompt('Naam van deze iPad, bijvoorbeeld Boom i-1:', '');
+  if (location.hash.indexOf('#koppel=') === 0) return; // de naam komt uit de QR-code
+  let naam = prompt('Naam van deze iPad, bijvoorbeeld Boom i-1.\n\nOf tik op Annuleren en gebruik "📷 Koppelen" om de QR-code van de kast te scannen: dan krijgt de iPad automatisch de juiste naam.', '');
   while (naam && naam.trim() && await naamBezet(naam)) {
     naam = prompt('Deze naam bestaat al bij een andere iPad. Kies een andere naam:', naam);
   }
@@ -742,6 +822,8 @@ async function haalPcOp(){
       if (pcBoom) {
         localStorage.setItem('schietkaart-pcboom', pcBoom);
         if (pcBoom !== getMijnLocatie()) { localStorage.setItem('schietkaart-locatie', pcBoom); st.actief = null; }
+        // de pc heeft de aanvraag via QR goedgekeurd
+        if (st.koppelVerzoek && st.koppelVerzoek.loc === pcBoom) { delete st.koppelVerzoek; toonMelding(`✓ Gekoppeld aan ${pcBoom}`); setTimeout(bewaar, 0); }
       } else localStorage.removeItem('schietkaart-pcboom');
     } catch (e) {}
     arr(d.roster).forEach(p => {

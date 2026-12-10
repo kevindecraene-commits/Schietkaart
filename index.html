@@ -4300,8 +4300,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v176</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v176</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v177</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v177</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4493,6 +4493,7 @@ async function syncIpadOphalen(){
   }
   if (!devs.length) return false;
   bewaarIpadsGezien(devs);
+  verwerkKoppelVerzoeken(devs);
   autoKoppelEnkel();
   const d = mergeIpads(devs);
   window.bomBeurten = d.bomen || [];
@@ -4564,7 +4565,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v176';
+const APP_VERSIE = 'v177';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -4645,6 +4646,7 @@ function renderKoppelView(){
         return `<div class="rek" data-loc="${esc(loc)}" ondragover="event.preventDefault()" ondrop="koppelBordDrop(event, this.dataset.loc)" style="flex:0 0 190px;border:2px dashed #cfc9b8;border-top:6px solid ${kader};border-radius:12px;padding:12px;text-align:center;background:#fbfaf6">
           ${rekSVG()}
           <div style="font-weight:700;margin-top:6px">${esc(loc)}</div>
+          ${['beheerder', 'wedstrijdleider'].includes(mijnRol) ? `<button class="ghost" style="margin-top:6px" onclick="toonKoppelQr(this.closest('.rek').dataset.loc)">▦ QR-code</button>` : ''}
           <div style="margin-top:6px">${hangt.map(id => ipadChip(id, gezien)).join('') || '<span class="meta">geen iPad, sleep er een naartoe</span>'}</div>
         </div>`;
       }).join('');
@@ -4672,6 +4674,74 @@ async function ipadWissen(id){
   const bord = document.getElementById('koppelBord');
   if (bord) bord.innerHTML = koppelBordHTML();
   syncPcUitsturen(true).catch(() => {});
+}
+// ---------- koppelen met QR-code ----------
+// Elke kast of boom krijgt op de pc een QR-code. De iPad scant die, krijgt automatisch de naam van de kast
+// en vraagt de koppeling aan. De pc keurt goed als de code echt van dit scherm komt (geldig 10 minuten).
+function qrTokens(){ try { return JSON.parse(sessionStorage.getItem('winbuck-qr') || '{}'); } catch (e) { return {}; } }
+function bewaarQrTokens(t){ try { sessionStorage.setItem('winbuck-qr', JSON.stringify(t)); } catch (e) {} }
+function laadScript(src){
+  return new Promise((ok, nok) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => nok(new Error('Kon ' + src + ' niet laden'));
+    document.head.appendChild(s);
+  });
+}
+async function toonKoppelQr(loc){
+  if (!['beheerder', 'wedstrijdleider'].includes(mijnRol)) { alert('Alleen een beheerder of wedstrijdleider kan iPads koppelen.'); return; }
+  try { await laadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); }
+  catch (e) { alert('De QR-code kon niet worden gemaakt: geen verbinding met de bibliotheek.'); return; }
+  const t = qrTokens();
+  const nu = Date.now();
+  Object.keys(t).forEach(k => { if (t[k].tot < nu) delete t[k]; });
+  const token = Math.random().toString(36).slice(2, 10) + nu.toString(36).slice(-4);
+  t[token] = { loc, tot: nu + 10 * 60000 };
+  bewaarQrTokens(t);
+  const adres = location.origin + location.pathname.replace(/[^/]*$/, '') + 'ipad.html#koppel=' + encodeURIComponent(JSON.stringify({ loc, token }));
+  const qr = qrcode(0, 'M'); qr.addData(adres); qr.make();
+  document.getElementById('modalBox').innerHTML = `
+    <h2>iPad koppelen aan ${esc(loc)}</h2>
+    <div style="text-align:center;background:#fff;padding:10px;border-radius:12px">${qr.createSvgTag({ cellSize: 7, margin: 2, scalable: true })}</div>
+    <p>Open op de iPad <b>Schietkaart</b>, tik op <b>📷 Koppelen</b> en richt de camera op deze code. De iPad krijgt de naam <b>${esc(loc)}</b> en wordt aan deze kast gekoppeld.</p>
+    <div class="meta">De code is 10 minuten geldig. Daarna maak je een nieuwe.</div>
+    <div id="qrGekoppeld" data-loc="${esc(loc)}" style="margin-top:8px"></div>
+    <div class="actions"><button onclick="closeModal()">Klaar</button></div>`;
+  const svg = document.querySelector('#modalBox svg'); if (svg) { svg.style.width = 'min(320px,70vw)'; svg.style.height = 'auto'; }
+  document.getElementById('modal').hidden = false;
+  toonQrGekoppeld();
+}
+function toonQrGekoppeld(){
+  const el = document.getElementById('qrGekoppeld');
+  if (!el || document.getElementById('modal').hidden) return;
+  const loc = el.dataset.loc;
+  let gezien = [];
+  try { gezien = JSON.parse(localStorage.getItem('winbuck-ipadsGezien') || '[]'); } catch (e) {}
+  const m = getIpadBomen();
+  const hangt = Object.keys(m).filter(id => m[id] === loc);
+  el.innerHTML = hangt.length ? '<b>Gekoppeld:</b> ' + hangt.map(id => ipadChip(id, gezien)).join('') : '<span class="meta">Wacht op de iPad…</span>';
+  setTimeout(toonQrGekoppeld, 3000);
+}
+// aanvragen van iPads die een code hebben gescand: goedkeuren als de code geldig is
+function verwerkKoppelVerzoeken(devs){
+  const t = qrTokens(), nu = Date.now();
+  const m = getIpadBomen();
+  let veranderd = false;
+  devs.forEach(d => {
+    const v = d.koppelVerzoek;
+    if (!v || !v.token || !v.loc) return;
+    const geldig = t[v.token] && t[v.token].loc === v.loc && t[v.token].tot >= nu;
+    if (!geldig || m[d.id] === v.loc) return;
+    m[d.id] = v.loc;
+    veranderd = true;
+    logActie('iPad gekoppeld met QR', `${d.naam || d.id} → ${v.loc}`);
+  });
+  if (!veranderd) return;
+  bewaarIpadBomen(m);
+  syncPcUitsturen(true).catch(() => {});
+  renderIpadKoppel();
+  if (document.getElementById('view-koppelen') && document.getElementById('view-koppelen').classList.contains('active')) renderKoppelView();
+  const bord = document.getElementById('koppelBord');
+  if (bord) bord.innerHTML = koppelBordHTML();
 }
 function koppelBordDrop(ev, loc){
   ev.preventDefault();
