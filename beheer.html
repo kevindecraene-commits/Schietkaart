@@ -169,7 +169,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v14';
+const APP_VERSIE = 'v15';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -180,13 +180,18 @@ const APP_VERSIE = 'v14';
     d.onclick = () => location.reload();
     document.body.appendChild(d);
   }
+  // alleen de kop van de pagina opvragen (een paar honderd bytes): verandert de vingerafdruk (ETag), dan is er een nieuwe versie
+  let eersteTag = null;
   async function controleer(){
     try {
-      const r = await fetch(location.pathname + '?versiecheck=' + Date.now(), { cache: 'no-store' });
-      const m = (await r.text()).match(/APP_VERSIE\s*=\s*'([^']+)'/);
-      if (m && m[1] !== APP_VERSIE) meld();
+      const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+      const tag = r.headers.get('etag') || r.headers.get('last-modified');
+      if (!tag) return;
+      if (eersteTag === null) { eersteTag = tag; return; }
+      if (tag !== eersteTag) meld();
     } catch (e) {}
   }
+  controleer();
   document.querySelectorAll('.app-versie').forEach(e => { e.textContent = APP_VERSIE; });
 setInterval(controleer, 60000);
 })();
