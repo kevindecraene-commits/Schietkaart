@@ -34,7 +34,7 @@ svg{max-width:100%;height:auto}
 <div class="cover">
   <h1>Handleiding<br>Schietkaart Rotem</h1>
   <p>Windbuksschieten · pc-app, iPad-app en beheerpagina</p>
-  <p style="margin-top:30px;font-size:11pt">Versies in deze handleiding: pc v184 · iPad v97 · beheer v16<br>December 2026</p>
+  <p style="margin-top:30px;font-size:11pt">Versies in deze handleiding: pc v185 · iPad v97 · beheer v17<br>December 2026</p>
 </div>
 
 <div class="hoofdstuk">
@@ -383,6 +383,16 @@ svg{max-width:100%;height:auto}
 <tr><td>Back-up</td><td>Gegevens exporteren en terugzetten.</td></tr>
 <tr><td>Gebruikers</td><td>Accounts en rollen (alleen beheerder).</td></tr>
 </table>
+</div>
+
+<div class="hoofdstuk">
+<h3 id="backup">9.1 Back-ups</h3>
+<ul>
+  <li><b>Na elke wedstrijd automatisch:</b> bij het afsluiten downloadt de pc een volledige kopie van de database (<code>schietkaart-volledige-backup-datum.json</code>). Staat de map Downloads in Google Drive voor desktop, dan staat die kopie meteen ook online.</li>
+  <li><b>Naar Google Drive:</b> is de Drive-koppeling ingesteld (Instellingen › Back-up), dan bewaart de pc ook elke 6 uur en na wijzigingen een kopie in Drive, zolang de app openstaat.</li>
+  <li><b>Handmatig:</b> Statistieken › Rapporten › <b>💾 Volledige back-up</b>, of op de beheerpagina bij Back-up.</li>
+</ul>
+<div class="let"><b>Terugzetten:</b> Firebase-console › Realtime Database › klik op het knooppunt <code>rotem-7f3k9x2m</code> › menu (⋮) › <i>JSON importeren</i> › kies het back-upbestand. Dit vervangt alle gegevens: doe het alleen als het nodig is en niet tijdens een wedstrijd. Bewaar back-ups veilig: ze bevatten namen, adressen en foto's.</div>
 </div>
 
 <div class="hoofdstuk">

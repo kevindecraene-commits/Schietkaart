@@ -169,7 +169,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v16';
+const APP_VERSIE = 'v17';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -195,6 +195,18 @@ const APP_VERSIE = 'v16';
   document.querySelectorAll('.app-versie').forEach(e => { e.textContent = APP_VERSIE; });
 setInterval(controleer, 60000);
 })();
+async function volledigeBackupBeheer(){
+  try {
+    const r = await fetch(await url(''));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    const stempel = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `schietkaart-volledige-backup-${stempel}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { alert('De back-up kon niet worden gemaakt: ' + e.message); }
+}
 async function url(pad, extra){
   const t = await auth.currentUser.getIdToken();
   return `${BASE}/${pad}.json?${extra ? extra + '&' : ''}auth=${t}`;
@@ -367,7 +379,9 @@ async function ververs(){
     document.getElementById('backup').innerHTML =
       rij('Laatste back-up', leeftijd(b.backup))
       + rij('Status', b.backupStatus === 'ok' ? 'In orde' : 'Onbekend')
-      + '<div class="klein">Er worden maximaal 20 back-ups bewaard in de map Schietkaart back-up.</div>';
+      + '<div class="klein">Er worden maximaal 20 back-ups bewaard in de map Schietkaart back-up.</div>'
+      + '<button class="knop" style="margin-top:8px" onclick="volledigeBackupBeheer()">💾 Volledige back-up downloaden</button>'
+      + '<div class="klein">De hele database in één bestand. Terugzetten: Firebase-console › Realtime Database › JSON importeren.</div>';
   } catch (e) {
     document.getElementById('sync').innerHTML = '<div class="fout">Ophalen mislukt: ' + e.message + '</div>';
   }
