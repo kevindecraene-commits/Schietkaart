@@ -169,7 +169,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v15';
+const APP_VERSIE = 'v16';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -426,6 +426,9 @@ auth.onAuthStateChanged(u => {
   if (u) ververs();
 });
 setInterval(ververs, 30000);
+
+// werken zonder internet: de app bewaart een kopie van zichzelf (zie sw.js)
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
