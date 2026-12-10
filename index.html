@@ -406,10 +406,10 @@ body.sb td.tot{color:var(--accent)}
     <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button></div>
     <nav>
       <a href="#wedstrijden" data-view="wedstrijden">Wedstrijden</a>
-      <a href="#punten" data-view="punten">Puntentelling</a>
-      <a href="#overzicht" data-view="overzicht" hidden>Overzicht</a>
-      <a href="#kaart" data-view="kaart">Schietkaart</a>
       <a href="#koppelen" data-view="koppelen">Koppelen</a>
+      <a href="#punten" data-view="punten">🎯 Live</a>
+      <a href="#overzicht" data-view="overzicht" hidden>Overzicht</a>
+      <a href="#kaart" data-view="kaart" hidden>Schietkaart</a>
       <a href="#statistieken" data-view="statistieken">Statistieken</a>
       <a href="#instellingen" data-view="instellingen">Instellingen</a>
     </nav>
@@ -437,7 +437,7 @@ body.sb td.tot{color:var(--accent)}
 <div id="schutters"></div>
 
 
-    <div class="card">
+    <div class="card" hidden>
       <h2>Wedstrijd afsluiten</h2>
       <div class="row" style="justify-content:space-between">
         <div class="hint" style="margin:0;max-width:420px">Valideer de wedstrijd als alle scores kloppen. Daarna kun je de diploma's maken.</div>
@@ -449,7 +449,8 @@ body.sb td.tot{color:var(--accent)}
     </div>
 
     <div class="card">
-      <h2>Klassement deze wedstrijd</h2>
+      <h2>Tussenstand</h2>
+      <div class="meta" style="margin-bottom:6px">De volledige uitslag, verslagen en rapporten vind je op het tabblad Statistieken.</div>
       <div class="tablewrap" id="klassement"></div>
       <div class="legend" style="margin-top:10px">
         <span><i class="dot" style="background:var(--groot)"></i>Groot buk</span>
@@ -712,6 +713,64 @@ body.sb td.tot{color:var(--accent)}
     </div>
   </div>
 
+  <div hidden>
+  <div class="card">
+    <h2>Schietkaart</h2>
+    <div class="row">
+      <select id="kSel" style="flex:1;min-width:200px"></select>
+      <button class="ghost" id="kPrint">🖨 Afdrukken</button>
+      <button id="kDeel">📤 Kaart delen</button>
+      <button class="ghost" id="kKorps">📄 Korpskaart</button>
+    </div>
+  </div>
+    <div class="hint" id="kInfo"></div>
+  </div>
+  <div class="card" id="kaartPdfCard">
+    <h2>Schietkaarten als PDF</h2>
+    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <label class="meta" style="flex:1;min-width:260px">Wedstrijd
+        <select id="kpWed" style="width:100%"></select>
+      </label>
+      <div class="meta" style="min-width:200px">Soort kaart
+        <div id="kpSoortTekst" style="font-weight:700;font-size:1.05rem;color:var(--accent);padding:8px 0"></div>
+      </div>
+      <label class="meta" id="kpRondeWrap">Ronde
+        <select id="kpRonde" style="min-width:120px"></select>
+      </label>
+    </div>
+    <select id="kpSoort" hidden>
+      <option value="kast">Schutterskaart</option>
+      <option value="korps">Korpskaart</option>
+    </select>
+    <select id="kpLocatie" hidden></select>
+
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <div class="meta"><b>Schutters</b></div>
+      <div class="row">
+        <button class="ghost" id="kpAlles" type="button">Alles aanvinken</button>
+        <button class="ghost" id="kpGeen" type="button">Alles uitvinken</button>
+      </div>
+    </div>
+    <div id="kpSchutters" style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 12px;padding:10px;border:1px solid #e3ded0;border-radius:10px;background:#fbfaf6"></div>
+
+    <div class="row">
+      <button id="kpPdf">📄 PDF opslaan</button>
+      <button class="ghost" id="kpWa">💬 PDF via WhatsApp</button>
+    </div>
+    <div class="meta" style="margin-top:6px">Bij een wedstrijd in de kast maak je een schutterskaart. Bij een buitenwedstrijd maak je een korpskaart.</div>
+    <details style="margin:10px 0"><summary><b>Voorbeeld op het scherm</b> (klik om te openen)</summary>
+      <div style="margin-top:8px"><div class="meta" style="margin-bottom:8px">Van de huidige ronde van de wedstrijd. Hij past zich aan bij elke wijziging.</div>
+    <div id="kKorpsWeer"></div>
+      </div>
+    </details>
+
+  </div>
+
+  <details class="card" id="kKaartWrap">
+    <summary><b>Schutterskaarten</b> (klik om te openen)</summary>
+    <div id="kKaart" style="margin-top:10px"></div>
+  </details>
+
   <div class="card blok-stat" id="blokProfiel">
     <div class="row" style="justify-content:space-between"><h2>Schutterskaart</h2><button class="ghost" onclick="printBlok('blokProfiel')">📄 PDF</button></div>
     <div class="meta">Kies bovenaan één schutter voor de volledige kaart. Vorm en trend kijken naar alle wedstrijden, in volgorde van datum.</div>
@@ -817,64 +876,6 @@ body.sb td.tot{color:var(--accent)}
 
 <!-- SCHIETKAART -->
 <section id="view-kaart" class="view">
-  <div hidden>
-  <div class="card">
-    <h2>Schietkaart</h2>
-    <div class="row">
-      <select id="kSel" style="flex:1;min-width:200px"></select>
-      <button class="ghost" id="kPrint">🖨 Afdrukken</button>
-      <button id="kDeel">📤 Kaart delen</button>
-      <button class="ghost" id="kKorps">📄 Korpskaart</button>
-    </div>
-  </div>
-    <div class="hint" id="kInfo"></div>
-  </div>
-  <div class="card" id="kaartPdfCard">
-    <h2>Kaart als PDF</h2>
-    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
-      <label class="meta" style="flex:1;min-width:260px">Wedstrijd
-        <select id="kpWed" style="width:100%"></select>
-      </label>
-      <div class="meta" style="min-width:200px">Soort kaart
-        <div id="kpSoortTekst" style="font-weight:700;font-size:1.05rem;color:var(--accent);padding:8px 0"></div>
-      </div>
-      <label class="meta" id="kpRondeWrap">Ronde
-        <select id="kpRonde" style="min-width:120px"></select>
-      </label>
-    </div>
-    <select id="kpSoort" hidden>
-      <option value="kast">Schutterskaart</option>
-      <option value="korps">Korpskaart</option>
-    </select>
-    <select id="kpLocatie" hidden></select>
-
-    <div class="row" style="margin-top:12px;justify-content:space-between">
-      <div class="meta"><b>Schutters</b></div>
-      <div class="row">
-        <button class="ghost" id="kpAlles" type="button">Alles aanvinken</button>
-        <button class="ghost" id="kpGeen" type="button">Alles uitvinken</button>
-      </div>
-    </div>
-    <div id="kpSchutters" style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 12px;padding:10px;border:1px solid #e3ded0;border-radius:10px;background:#fbfaf6"></div>
-
-    <div class="row">
-      <button id="kpPdf">📄 PDF opslaan</button>
-      <button class="ghost" id="kpWa">💬 PDF via WhatsApp</button>
-    </div>
-    <div class="meta" style="margin-top:6px">Bij een wedstrijd in de kast maak je een schutterskaart. Bij een buitenwedstrijd maak je een korpskaart.</div>
-    <details style="margin:10px 0"><summary><b>Voorbeeld op het scherm</b> (klik om te openen)</summary>
-      <div style="margin-top:8px"><div class="meta" style="margin-bottom:8px">Van de huidige ronde van de wedstrijd. Hij past zich aan bij elke wijziging.</div>
-    <div id="kKorpsWeer"></div>
-      </div>
-    </details>
-
-  </div>
-
-  <details class="card" id="kKaartWrap">
-    <summary><b>Schutterskaarten</b> (klik om te openen)</summary>
-    <div id="kKaart" style="margin-top:10px"></div>
-  </details>
-
 </section>
 
 <!-- SCOREBORD (voor het tweede scherm) -->
@@ -1574,6 +1575,7 @@ function renderWedBeheer(){
             ${w.gevalideerd
               ? `<button class="ghost" onclick="heropenWedId(${w.id})">↺ Heropenen</button>`
               : `<button onclick="afsluitenWed(${w.id})">✓ Afsluiten</button>`}
+            ${w.gevalideerd ? '' : `<button class="ghost" onclick="resetWedId(${w.id})">🧹 Scores wissen</button>`}
             <button class="ghost" onclick="deelUitslag(${w.id})">🔗 Uitslag${w.publiek ? ' ●' : ''}</button>
             <button class="ghost" onclick="delWed(${w.id})">Verwijderen</button>
           </td>
@@ -1704,6 +1706,15 @@ function selectWed(id){
   openPlayer = null;
   saveAll();
   renderPunten();
+}
+async function resetWedId(id){
+  if (!(await controleerWw('alle scores van een wedstrijd te wissen'))) return;
+  const oud = activeWed;
+  activeWed = id;
+  try { await resetWed(); } finally { activeWed = oud; }
+  const w = wedstrijden.find(x => x.id === id);
+  if (w) logActie('Scores gewist', w.naam);
+  renderWedBeheer();
 }
 async function resetWed(){
   const w = curWed();
@@ -4644,8 +4655,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v183</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v183</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v184</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v184</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4919,7 +4930,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v183';
+const APP_VERSIE = 'v184';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5088,7 +5099,7 @@ function tekenMeldBalk(){
 }
 // help: opent de handleiding op het hoofdstuk van het tabblad waar je nu bent
 function openHulp(){
-  const kaart = { wedstrijden: 'pc', punten: 'pc-scores', kaart: 'pc-scores', koppelen: 'koppelen', statistieken: 'statistieken', instellingen: 'instellingen', scorebord: 'scorebord' };
+  const kaart = { wedstrijden: 'pc', punten: 'pc-scores', kaart: 'statistieken', koppelen: 'koppelen', statistieken: 'statistieken', instellingen: 'instellingen', scorebord: 'scorebord' };
   const h = location.hash.replace('#', '');
   window.open('handleiding.html#' + (kaart[h] || 'pc'), '_blank', 'noopener');
 }
@@ -5725,6 +5736,7 @@ function schaalPc(){
 window.addEventListener('resize', schaalPc);
 function showView(){
   const h = location.hash.replace('#', '');
+  if (h === 'kaart' || h === 'overzicht') { location.hash = '#statistieken'; return; }
   const name = VIEWS.includes(h) ? h : 'punten';
   if (name !== 'instellingen') instOntgrendeld = false;
   if (name === 'instellingen' && !instOntgrendeld && mijnRol) {
@@ -5746,7 +5758,7 @@ function showView(){
   else if (name === 'scorebord') { applyTheme(); renderScorebord(); }
   else if (name === 'kaart') { renderKaartView(); toonKorpskaart(); renderOverzichtKaart(); kpVullen(); }
   else if (name === 'koppelen') renderKoppelView();
-  else if (name === 'statistieken') renderStatistieken();
+  else if (name === 'statistieken') { renderStatistieken(); renderKaartView(); toonKorpskaart(); kpVullen(); }
   else renderPunten();
   window.scrollTo(0, 0);
 }
@@ -5836,7 +5848,7 @@ function schietHTML(w, p, e){
   let doel, sub;
   if (!r) {
     doel = 'Niet ingesteld';
-    sub = 'Stel het aantal buks in via de puntentelling';
+    sub = 'Stel het aantal buks in op het tabblad Live';
   } else if (gU < r.groot) {
     doel = 'GROTE BUK';
     sub = `Schot ${gU + 1} van ${r.groot} grote buks`;
