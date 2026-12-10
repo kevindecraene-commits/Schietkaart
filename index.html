@@ -190,6 +190,21 @@ body.sb .sb-schiet .sb-schiet-doel{font-size:clamp(2rem,10vh,5.5rem)}
 .actie{box-shadow:0 0 0 3px var(--accent),0 0 14px var(--accent)!important;position:relative}
 .player.open{box-shadow:0 0 0 2px var(--accent)}
 .blok-stat{break-inside:avoid}
+.prof-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.prof{border:1px solid var(--border,#ddd);border-radius:14px;padding:12px 14px;background:var(--surface,#fff)}
+.prof-kop{display:flex;align-items:center;gap:12px}
+.prof-kop .avatar{width:52px;height:52px;font-size:1.1rem;flex:none}
+.prof.groot .prof-kop .avatar{width:84px;height:84px;font-size:1.6rem}
+.prof-naam{font-weight:700;font-size:1.1rem}
+.prof.groot .prof-naam{font-size:1.5rem}
+.prof-cijfers{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}
+.prof-c{background:rgba(127,127,127,.08);border-radius:10px;padding:6px 10px}
+.prof-c b{display:block;font-size:1.2rem}
+.prof-c span{font-size:.8rem;color:var(--muted,#777)}
+.trend-op{color:#2e7d32;font-weight:700}.trend-neer{color:#c0392b;font-weight:700}.trend-gelijk{color:#888;font-weight:700}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.badge-m{background:#fdf2e2;color:#7a4a08;border:1px solid #e4b467;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600}
+.spark{vertical-align:middle}
 .grafiek-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:10px}
 .grafiek-blok{background:#fff;border:1px solid #e3ded0;border-radius:12px;padding:10px;height:clamp(240px,40vh,460px);display:flex;flex-direction:column;min-width:0}
 .grafiek-blok canvas{flex:1 1 auto;min-height:0;width:100%!important;height:100%!important}
@@ -682,6 +697,23 @@ body.sb td.tot{color:var(--accent)}
     </div>
     <div class="meta">Met PDF druk je het rapport af als PDF. Bij de mail voeg je die PDF zelf toe als bijlage. De periode is dezelfde als hierboven.</div>
     </div>
+  </div>
+
+  <div class="card blok-stat" id="blokProfiel">
+    <div class="row" style="justify-content:space-between"><h2>Schutterskaart</h2><button class="ghost" onclick="printBlok('blokProfiel')">📄 PDF</button></div>
+    <div class="meta">Kies bovenaan één schutter voor de volledige kaart. Vorm en trend kijken naar alle wedstrijden, in volgorde van datum.</div>
+    <div id="statProfiel"></div>
+  </div>
+
+  <div class="card blok-stat" id="blokRecords">
+    <div class="row" style="justify-content:space-between"><h2>Records en mijlpalen</h2><button class="ghost" onclick="printBlok('blokRecords')">📄 PDF</button></div>
+    <div id="statRecords"></div>
+  </div>
+
+  <div class="card blok-stat" id="blokDruk">
+    <div class="row" style="justify-content:space-between"><h2>Onder druk</h2><button class="ghost" onclick="printBlok('blokDruk')">📄 PDF</button></div>
+    <div class="meta">Trefpercentage in de laatste ronde van een wedstrijd, vergeleken met de rondes ervoor. Een plus betekent: beter op het einde.</div>
+    <div class="tablewrap" id="statDruk"></div>
   </div>
 
   <div class="card">
@@ -3927,6 +3959,9 @@ function renderStatistieken(){
     <table><thead><tr><th>Wedstrijd</th><th>Datum</th><th>Schutters</th><th>Totaal punten</th><th>Gemiddeld per schutter</th></tr></thead><tbody>${wrijen}</tbody></table>` : '<div class="empty">Geen wedstrijden.</div>';
 
   renderStatVervolg(f);
+  renderProfielen();
+  renderRecords();
+  renderDruk(f);
   renderOverzicht();
   vulPdfKeuzes();
   tekenGrafieken(f);
@@ -3946,6 +3981,144 @@ document.getElementById('pdfMail').addEventListener('click', pdfMailen);
 document.getElementById('pdfWa').addEventListener('click', pdfWhatsApp);
 document.getElementById('rapMail') && document.getElementById('rapMail').addEventListener('click', rapportMail);
 
+
+// ---------- schutterskaart, vorm, records en druk ----------
+// wedstrijden waarin een schutter schoten heeft, oud naar nieuw
+function wedsVan(pid){
+  return wedstrijden.filter(w => w.entries && w.entries[pid] && w.entries[pid].shots.length)
+    .slice().sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.id - b.id);
+}
+function langsteReeks(shots){ let b = 0, h = 0; shots.forEach(s => { if (s.hit) { h++; b = Math.max(b, h); } else h = 0; }); return b; }
+function pct(r, n){ return n ? Math.round(100 * r / n) : 0; }
+function sparkline(vals, br, ho){
+  br = br || 120; ho = ho || 30;
+  if (vals.length < 2) return '';
+  const mn = Math.min(...vals), mx = Math.max(...vals), sp = (mx - mn) || 1;
+  const pts = vals.map((v, i) => `${(i * (br - 6) / (vals.length - 1) + 3).toFixed(1)},${(ho - 3 - (v - mn) / sp * (ho - 6)).toFixed(1)}`);
+  const laatste = pts[pts.length - 1].split(',');
+  return `<svg class="spark" width="${br}" height="${ho}" viewBox="0 0 ${br} ${ho}"><polyline points="${pts.join(' ')}" fill="none" stroke="#2e5e3e" stroke-width="2" stroke-linejoin="round"/><circle cx="${laatste[0]}" cy="${laatste[1]}" r="3" fill="#2e5e3e"/></svg>`;
+}
+// alles wat de kaart, de records en de druk-statistiek nodig hebben, per schutter
+function profielVan(p){
+  const weds = wedsVan(p.id);
+  const scores = weds.map(w => totalE(w.entries[p.id]));
+  const alle = weds.flatMap(w => w.entries[p.id].shots);
+  const g = alle.filter(s => s.size === 'groot'), k = alle.filter(s => s.size === 'klein');
+  let beste = null;
+  weds.forEach((w, i) => { if (!beste || scores[i] > beste.pts) beste = { w, pts: scores[i] }; });
+  const vorm = scores.slice(-5);
+  const vormGem = vorm.length ? vorm.reduce((t, v) => t + v, 0) / vorm.length : 0;
+  const gem = scores.length ? scores.reduce((t, v) => t + v, 0) / scores.length : 0;
+  let trend = null;
+  if (scores.length >= 2) trend = scores[scores.length - 1] - scores[scores.length - 2];
+  // perfecte ronde: alle schoten van een ronde raak
+  let perfect = 0;
+  weds.forEach(w => {
+    const e = w.entries[p.id];
+    [...new Set(e.shots.map(s => s.round))].forEach(nr => { const r = e.shots.filter(s => s.round === nr); if (r.length && r.every(s => s.hit)) perfect++; });
+  });
+  // gewonnen wedstrijden: afgesloten en hoogste totaal (gedeeld telt mee)
+  const winst = weds.filter(w => w.gevalideerd && Object.values(w.entries).every(e => totalE(e) <= totalE(w.entries[p.id]))).length;
+  const reeks = Math.max(0, ...weds.map(w => langsteReeks(w.entries[p.id].shots)));
+  return { p, weds, scores, alle, g, k, beste, vorm, vormGem, gem, trend, perfect, winst, reeks,
+    pctG: pct(g.filter(s => s.hit).length, g.length), pctK: pct(k.filter(s => s.hit).length, k.length), pctT: pct(alle.filter(s => s.hit).length, alle.length) };
+}
+function mijlpalen(pr){
+  const m = [];
+  [100, 50, 25, 10].some(n => { if (pr.weds.length >= n) { m.push(`🎯 ${n} wedstrijden`); return true; } return false; });
+  if (pr.winst) m.push(`🏆 ${pr.winst}× gewonnen`);
+  if (pr.perfect) m.push(`⭐ ${pr.perfect}× perfecte ronde`);
+  if (pr.reeks >= 10) m.push(`🔥 reeks van ${pr.reeks}`);
+  if (pr.scores.length >= 2 && pr.scores[pr.scores.length - 1] === Math.max(...pr.scores)) m.push('📈 persoonlijk record');
+  return m;
+}
+function trendHTML(t){
+  if (t === null) return '<span class="trend-gelijk">–</span>';
+  if (t > 0) return `<span class="trend-op">▲ +${fmt(t)}</span>`;
+  if (t < 0) return `<span class="trend-neer">▼ ${fmt(t)}</span>`;
+  return '<span class="trend-gelijk">= 0</span>';
+}
+function renderProfielen(){
+  const el = document.getElementById('statProfiel');
+  if (!el) return;
+  const spelers = statSpelers();
+  const profs = spelers.map(profielVan).filter(pr => pr.weds.length);
+  if (!profs.length) { el.innerHTML = '<div class="empty">Nog geen schoten.</div>'; return; }
+  if (spelers.length === 1) {
+    const pr = profs[0], m = mijlpalen(pr);
+    el.innerHTML = `<div class="prof groot">
+      <div class="prof-kop">${avatarHTML(pr.p)}<div><div class="prof-naam">${esc(pr.p.name)}</div><div class="meta">${pr.weds.length} wedstrijden · laatste: ${esc(datumNL(pr.weds[pr.weds.length - 1].datum))}</div></div></div>
+      <div class="prof-cijfers">
+        <div class="prof-c"><b>${fmt2(pr.gem)}</b><span>gemiddeld per wedstrijd</span></div>
+        <div class="prof-c"><b>${fmt2(pr.vormGem)}</b><span>vorm: laatste ${pr.vorm.length}</span></div>
+        <div class="prof-c"><b>${trendHTML(pr.trend)}</b><span>t.o.v. vorige wedstrijd</span></div>
+        <div class="prof-c"><b>${fmt(pr.beste.pts)}</b><span>beste: ${esc(pr.beste.w.naam)}</span></div>
+        <div class="prof-c"><b>${pr.pctG}%</b><span>raak grote buks</span></div>
+        <div class="prof-c"><b>${pr.pctK}%</b><span>raak kleine buks</span></div>
+        <div class="prof-c"><b>${pr.reeks}</b><span>langste reeks raak</span></div>
+      </div>
+      <div class="meta">Verloop van de laatste ${Math.min(10, pr.scores.length)} wedstrijden</div>
+      ${sparkline(pr.scores.slice(-10), 300, 60) || '<div class="meta">Nog maar één wedstrijd.</div>'}
+      ${m.length ? `<div class="badges">${m.map(x => `<span class="badge-m">${x}</span>`).join('')}</div>` : ''}
+    </div>`;
+    return;
+  }
+  profs.sort((a, b) => b.vormGem - a.vormGem);
+  el.innerHTML = `<div class="prof-raster">${profs.map(pr => {
+    const m = mijlpalen(pr);
+    return `<div class="prof">
+      <div class="prof-kop">${avatarHTML(pr.p)}<div style="flex:1"><div class="prof-naam">${esc(pr.p.name)}</div><div class="meta">Vorm ${fmt2(pr.vormGem)} · ${trendHTML(pr.trend)}</div></div>${sparkline(pr.vorm, 80, 28)}</div>
+      <div class="meta" style="margin-top:6px">Gem. ${fmt2(pr.gem)} · beste ${fmt(pr.beste.pts)} · groot ${pr.pctG}% · klein ${pr.pctK}%</div>
+      ${m.length ? `<div class="badges">${m.map(x => `<span class="badge-m">${x}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+function renderRecords(){
+  const el = document.getElementById('statRecords');
+  if (!el) return;
+  const profs = players.map(profielVan).filter(pr => pr.weds.length);
+  if (!profs.length) { el.innerHTML = '<div class="empty">Nog geen schoten.</div>'; return; }
+  const top = (sel, minFn) => profs.filter(minFn || (() => true)).slice().sort((a, b) => sel(b) - sel(a))[0];
+  const hoog = top(pr => pr.beste.pts), reeks = top(pr => pr.reeks), trefG = top(pr => pr.pctG, pr => pr.g.length >= 20),
+        trefK = top(pr => pr.pctK, pr => pr.k.length >= 20), vorm = top(pr => pr.vormGem, pr => pr.weds.length >= 3),
+        trouw = top(pr => pr.weds.length), perf = top(pr => pr.perfect);
+  const rij = (titel, pr, waarde, extra) => pr ? `<tr><td style="text-align:left">${titel}</td><td style="text-align:left">${esc(pr.p.name)}</td><td>${waarde}</td><td style="text-align:left">${extra || ''}</td></tr>` : '';
+  const recs = [
+    rij('Hoogste score in één wedstrijd', hoog, fmt(hoog.beste.pts), `${esc(hoog.beste.w.naam)} · ${esc(datumNL(hoog.beste.w.datum))}`),
+    rij('Langste reeks raak', reeks, reeks.reeks, ''),
+    rij('Beste trefzekerheid grote buks', trefG, trefG ? trefG.pctG + '%' : '', 'min. 20 schoten'),
+    rij('Beste trefzekerheid kleine buks', trefK, trefK ? trefK.pctK + '%' : '', 'min. 20 schoten'),
+    rij('Beste vorm (laatste 5)', vorm, vorm ? fmt2(vorm.vormGem) : '', 'min. 3 wedstrijden'),
+    rij('Meeste perfecte rondes', perf && perf.perfect ? perf : null, perf ? perf.perfect : '', ''),
+    rij('Meeste wedstrijden', trouw, trouw.weds.length, '')
+  ].join('');
+  // recente mijlpalen: wie heeft er nu een badge
+  const ms = profs.map(pr => ({ pr, m: mijlpalen(pr) })).filter(x => x.m.length);
+  el.innerHTML = `<table><thead><tr><th>Record</th><th>Schutter</th><th>Waarde</th><th>Details</th></tr></thead><tbody>${recs}</tbody></table>
+    <h3 style="margin:14px 0 6px">Mijlpalen</h3>
+    ${ms.length ? ms.map(x => `<div style="margin:6px 0"><b>${esc(x.pr.p.name)}</b><div class="badges">${x.m.map(b => `<span class="badge-m">${b}</span>`).join('')}</div></div>`).join('') : '<div class="empty">Nog geen mijlpalen.</div>'}`;
+}
+function renderDruk(f){
+  const el = document.getElementById('statDruk');
+  if (!el) return;
+  const rijen = statSpelers().map(p => {
+    let lR = 0, lN = 0, vR = 0, vN = 0;
+    wedstrijden.filter(w => f === null || w.id === f).forEach(w => {
+      const e = w.entries && w.entries[p.id];
+      if (!e || !e.shots.length) return;
+      const nrs = [...new Set(e.shots.map(s => s.round))].sort((a, b) => a - b);
+      if (nrs.length < 2) return;
+      const laatste = nrs[nrs.length - 1];
+      e.shots.forEach(s => { if (s.round === laatste) { lN++; if (s.hit) lR++; } else { vN++; if (s.hit) vR++; } });
+    });
+    if (!lN || !vN) return null;
+    const pl = pct(lR, lN), pv = pct(vR, vN);
+    return { p, pl, pv, d: pl - pv, lN };
+  }).filter(Boolean).sort((a, b) => b.d - a.d);
+  el.innerHTML = rijen.length ? `<table><thead><tr><th>Schutter</th><th>Rondes ervoor</th><th>Laatste ronde</th><th>Verschil</th></tr></thead><tbody>
+    ${rijen.map(r => `<tr><td style="text-align:left">${esc(r.p.name)}</td><td>${r.pv}%</td><td>${r.pl}%</td><td>${r.d > 0 ? `<span class="trend-op">+${r.d}</span>` : r.d < 0 ? `<span class="trend-neer">${r.d}</span>` : '<span class="trend-gelijk">0</span>'}</td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">Nog geen wedstrijden met minstens twee rondes.</div>';
+}
 function balk(waarde, max, label, extra){
   const pct = max ? Math.round(100 * waarde / max) : 0;
   return `<div class="sbarrij"><span class="n">${esc(label)}</span><div style="flex:1"><div class="sbar" style="width:${pct}%"></div></div><span class="w">${extra}</span></div>`;
@@ -4127,8 +4300,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v175</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v175</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v176</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v176</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4391,7 +4564,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v175';
+const APP_VERSIE = 'v176';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
