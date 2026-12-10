@@ -402,11 +402,11 @@ body.sb td.tot{color:var(--accent)}
 <body>
 <header>
   <div class="inner">
-    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span></div>
+    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button></div>
     <nav>
       <a href="#wedstrijden" data-view="wedstrijden">Wedstrijden</a>
       <a href="#punten" data-view="punten">Puntentelling</a>
-      <a href="#overzicht" data-view="overzicht">Overzicht</a>
+      <a href="#overzicht" data-view="overzicht" hidden>Overzicht</a>
       <a href="#kaart" data-view="kaart">Schietkaart</a>
       <a href="#koppelen" data-view="koppelen">Koppelen</a>
       <a href="#statistieken" data-view="statistieken">Statistieken</a>
@@ -473,13 +473,6 @@ body.sb td.tot{color:var(--accent)}
       <div class="tablewrap" id="wedLijst"></div>
     </div>
 
-    <div class="card">
-      <h2>Diploma's</h2>
-      <div class="row" style="justify-content:space-between">
-        <div class="hint" style="margin:0" id="dipStatus"></div>
-        <button id="dipOpenBtn">Diploma's bekijken en delen</button>
-      </div>
-    </div>
   </section>
 
   <!-- WEDSTRIJDEN -->
@@ -693,6 +686,10 @@ body.sb td.tot{color:var(--accent)}
       <button onclick="verslagVoorKeuze()">📰 Wedstrijdverslag</button>
       <button class="ghost" onclick="exportGekozenWed()">⬇ Wedstrijd (.xlsx)</button>
       <button class="ghost" onclick="exportTotaal()">⬇ Totaal overzicht (.xlsx)</button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="hint" style="margin:0" id="dipStatus"></div>
+      <button class="ghost" id="dipOpenBtn">🎖 Diploma's bekijken en delen</button>
     </div>
     <h3 style="margin:6px 0">Volledig rapport als PDF</h3>
     <div class="row" id="pdfOnderdelen" style="margin-bottom:10px"></div>
@@ -3538,6 +3535,11 @@ const PDF_ONDERDELEN = [
   { id: 'puntenwed', label: 'Punten per wedstrijd (alle schutters)' },
   { id: 'persoonlijk', label: 'Persoonlijk beste en deelname' },
   { id: 'verdeling', label: 'Verdeling van de totaalscores' },
+  { id: 'profiel', label: 'Schutterskaart' },
+  { id: 'records', label: 'Records en mijlpalen' },
+  { id: 'druk', label: 'Onder druk' },
+  { id: 'heat', label: 'Heatmap per schot' },
+  { id: 'seizoen', label: 'Seizoensklassement' },
   { id: 'kaart', label: 'Schietkaarten per wedstrijd (kast: schutterskaart, buiten: korpskaart)' }
 ];
 function vulPdfKeuzes(){
@@ -3717,6 +3719,48 @@ async function bouwPdf(){
     tabel(['Schutter', 'Groot raak', '% groot', 'Klein raak', '% klein'],
       spelers.map(p => { const s = statsVoor(p.id, wedFilter); return [p.name, `${s.gR} van ${s.gR + s.gM}`, s.pctGroot + '%', `${s.kR} van ${s.kR + s.kM}`, s.pctKlein + '%']; })
         .filter(r => r[1] !== '0 van 0'));
+  }
+  // nieuwe onderdelen: dezelfde berekening als op het scherm
+  const zonderEmoji = t => String(t).replace(/[^\x20-\x7EÀ-ſ]/g, '').trim();
+  if (onderdelen.includes('profiel')) {
+    kop('Schutterskaart');
+    tabel(['Schutter', 'Wedstr.', 'Gemiddeld', 'Vorm (laatste 5)', 'Trend', 'Beste', '% groot', '% klein', 'Reeks', 'Mijlpalen'],
+      spelers.map(profielVan).filter(pr => pr.weds.length).map(pr => [pr.p.name, pr.weds.length, fmt2(pr.gem), fmt2(pr.vormGem),
+        pr.trend === null ? '-' : (pr.trend > 0 ? '+' : '') + fmt(pr.trend), fmt(pr.beste.pts), pr.pctG + '%', pr.pctK + '%', pr.reeks,
+        mijlpalen(pr).map(zonderEmoji).join(', ')]));
+  }
+  if (onderdelen.includes('records')) {
+    const profs = players.map(profielVan).filter(pr => pr.weds.length);
+    kop('Records');
+    tabel(['Record', 'Schutter', 'Waarde', 'Details'], recordsLijst(profs));
+  }
+  if (onderdelen.includes('druk')) {
+    kop('Onder druk (laatste ronde tegenover de rondes ervoor)');
+    tabel(['Schutter', 'Rondes ervoor', 'Laatste ronde', 'Verschil'], drukData(wedFilter).filter(r => spelers.some(sp => sp.id === r.p.id)).map(r => [r.p.name, r.pv + '%', r.pl + '%', (r.d > 0 ? '+' : '') + r.d]));
+  }
+  if (onderdelen.includes('heat')) {
+    const { tel, nrs, maxG, maxK } = heatData(wedFilter);
+    if (nrs.length) {
+      kop('Heatmap per schot (% raak)');
+      const kol = [...[...Array(maxG).keys()].map(i => ['groot', i + 1]), ...[...Array(maxK).keys()].map(i => ['klein', i + 1])];
+      const rijen = nrs.map(nr => ['Ronde ' + nr, ...kol.map(([sz, i]) => { const c = tel[`${nr}-${sz}-${i}`]; return c ? Math.round(100 * c.r / c.n) + '%' : '-'; })]);
+      const kopRij = ['Ronde', ...kol.map(([sz, i]) => (sz === 'groot' ? 'G' : 'K') + i)];
+      doc.autoTable({ startY: y, head: [kopRij], body: rijen, theme: 'grid', styles: { fontSize: 7, cellPadding: 1.5, halign: 'center' },
+        headStyles: { fillColor: groen, textColor: 255 }, margin: { left: 14, right: 14, top: 30, bottom: 16 },
+        didParseCell: d => { if (d.section === 'body' && d.column.index > 0) { const v = parseInt(d.cell.raw, 10); if (!isNaN(v)) d.cell.styles.fillColor = hslNaarRgb(v * 1.2, 0.65, 0.82); } },
+        didDrawPage: d => { if (d.pageNumber > 1) kleineKop(); } });
+      y = doc.lastAutoTable.finalY + 4;
+      doc.setFontSize(8); doc.setTextColor(100); doc.text('G = grote buks, K = kleine buks, gevolgd door het schotnummer in de ronde.', 14, y); doc.setTextColor(0); y += 8;
+    }
+  }
+  if (onderdelen.includes('seizoen')) {
+    const sk = document.getElementById('szKeuze');
+    const zn = sk && sk.value;
+    const { weds, rijen } = zn ? seizoenData(zn) : { weds: [], rijen: [] };
+    if (weds.length) {
+      kop('Seizoensklassement ' + zn);
+      tabel(['#', 'Schutter', 'Wedstr.', 'Gewonnen', 'Beste plaats', 'Punten'], rijen.map(r => [r.pos, r.p.name, r.n, r.winst, r.beste, r.pts]));
+    }
   }
   if (onderdelen.includes('kaart')) {
     wedstrijden.filter(w => wedFilter === null || w.id === wedFilter).forEach(w => {
@@ -4115,35 +4159,35 @@ function renderProfielen(){
     </div>`;
   }).join('')}</div>`;
 }
+function recordsLijst(profs){
+  const top = (sel, minFn) => profs.filter(minFn || (() => true)).slice().sort((a, b) => sel(b) - sel(a))[0];
+  const hoog = top(pr => pr.beste.pts), reeks = top(pr => pr.reeks), trefG = top(pr => pr.pctG, pr => pr.g.length >= 20),
+        trefK = top(pr => pr.pctK, pr => pr.k.length >= 20), vorm = top(pr => pr.vormGem, pr => pr.weds.length >= 3),
+        trouw = top(pr => pr.weds.length), perf = top(pr => pr.perfect);
+  const l = [];
+  if (hoog) l.push(['Hoogste score in één wedstrijd', hoog.p.name, fmt(hoog.beste.pts), `${hoog.beste.w.naam} · ${datumNL(hoog.beste.w.datum)}`]);
+  if (reeks) l.push(['Langste reeks raak', reeks.p.name, String(reeks.reeks), '']);
+  if (trefG) l.push(['Beste trefzekerheid grote buks', trefG.p.name, trefG.pctG + '%', 'min. 20 schoten']);
+  if (trefK) l.push(['Beste trefzekerheid kleine buks', trefK.p.name, trefK.pctK + '%', 'min. 20 schoten']);
+  if (vorm) l.push(['Beste vorm (laatste 5)', vorm.p.name, fmt2(vorm.vormGem), 'min. 3 wedstrijden']);
+  if (perf && perf.perfect) l.push(['Meeste perfecte rondes', perf.p.name, String(perf.perfect), '']);
+  if (trouw) l.push(['Meeste wedstrijden', trouw.p.name, String(trouw.weds.length), '']);
+  return l;
+}
 function renderRecords(){
   const el = document.getElementById('statRecords');
   if (!el) return;
   const profs = players.map(profielVan).filter(pr => pr.weds.length);
   if (!profs.length) { el.innerHTML = '<div class="empty">Nog geen schoten.</div>'; return; }
-  const top = (sel, minFn) => profs.filter(minFn || (() => true)).slice().sort((a, b) => sel(b) - sel(a))[0];
-  const hoog = top(pr => pr.beste.pts), reeks = top(pr => pr.reeks), trefG = top(pr => pr.pctG, pr => pr.g.length >= 20),
-        trefK = top(pr => pr.pctK, pr => pr.k.length >= 20), vorm = top(pr => pr.vormGem, pr => pr.weds.length >= 3),
-        trouw = top(pr => pr.weds.length), perf = top(pr => pr.perfect);
-  const rij = (titel, pr, waarde, extra) => pr ? `<tr><td style="text-align:left">${titel}</td><td style="text-align:left">${esc(pr.p.name)}</td><td>${waarde}</td><td style="text-align:left">${extra || ''}</td></tr>` : '';
-  const recs = [
-    rij('Hoogste score in één wedstrijd', hoog, fmt(hoog.beste.pts), `${esc(hoog.beste.w.naam)} · ${esc(datumNL(hoog.beste.w.datum))}`),
-    rij('Langste reeks raak', reeks, reeks.reeks, ''),
-    rij('Beste trefzekerheid grote buks', trefG, trefG ? trefG.pctG + '%' : '', 'min. 20 schoten'),
-    rij('Beste trefzekerheid kleine buks', trefK, trefK ? trefK.pctK + '%' : '', 'min. 20 schoten'),
-    rij('Beste vorm (laatste 5)', vorm, vorm ? fmt2(vorm.vormGem) : '', 'min. 3 wedstrijden'),
-    rij('Meeste perfecte rondes', perf && perf.perfect ? perf : null, perf ? perf.perfect : '', ''),
-    rij('Meeste wedstrijden', trouw, trouw.weds.length, '')
-  ].join('');
+  const recs = recordsLijst(profs).map(r => `<tr><td style="text-align:left">${r[0]}</td><td style="text-align:left">${esc(r[1])}</td><td>${r[2]}</td><td style="text-align:left">${esc(r[3])}</td></tr>`).join('');
   // recente mijlpalen: wie heeft er nu een badge
   const ms = profs.map(pr => ({ pr, m: mijlpalen(pr) })).filter(x => x.m.length);
   el.innerHTML = `<table><thead><tr><th>Record</th><th>Schutter</th><th>Waarde</th><th>Details</th></tr></thead><tbody>${recs}</tbody></table>
     <h3 style="margin:14px 0 6px">Mijlpalen</h3>
     ${ms.length ? ms.map(x => `<div style="margin:6px 0"><b>${esc(x.pr.p.name)}</b><div class="badges">${x.m.map(b => `<span class="badge-m">${b}</span>`).join('')}</div></div>`).join('') : '<div class="empty">Nog geen mijlpalen.</div>'}`;
 }
-function renderDruk(f){
-  const el = document.getElementById('statDruk');
-  if (!el) return;
-  const rijen = statSpelers().map(p => {
+function drukData(f){
+  return statSpelers().map(p => {
     let lR = 0, lN = 0, vR = 0, vN = 0;
     wedstrijden.filter(w => f === null || w.id === f).forEach(w => {
       const e = w.entries && w.entries[p.id];
@@ -4157,16 +4201,25 @@ function renderDruk(f){
     const pl = pct(lR, lN), pv = pct(vR, vN);
     return { p, pl, pv, d: pl - pv, lN };
   }).filter(Boolean).sort((a, b) => b.d - a.d);
+}
+function renderDruk(f){
+  const el = document.getElementById('statDruk');
+  if (!el) return;
+  const rijen = drukData(f);
   el.innerHTML = rijen.length ? `<table><thead><tr><th>Schutter</th><th>Rondes ervoor</th><th>Laatste ronde</th><th>Verschil</th></tr></thead><tbody>
     ${rijen.map(r => `<tr><td style="text-align:left">${esc(r.p.name)}</td><td>${r.pv}%</td><td>${r.pl}%</td><td>${r.d > 0 ? `<span class="trend-op">+${r.d}</span>` : r.d < 0 ? `<span class="trend-neer">${r.d}</span>` : '<span class="trend-gelijk">0</span>'}</td></tr>`).join('')}
     </tbody></table>` : '<div class="empty">Nog geen wedstrijden met minstens twee rondes.</div>';
 }
 
 // ---------- heatmap per schot ----------
+// zelfde kleur als op het scherm, voor de PDF (jsPDF kent alleen RGB)
+function hslNaarRgb(h, sat, l){
+  const k = n => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return [f(0), f(8), f(4)];
+}
 function heatKleur(p){ const h = Math.round(p * 1.2); return `hsl(${h},65%,${p === null ? 96 : 82}%)`; }
-function renderHeatmap(f){
-  const el = document.getElementById('statHeat');
-  if (!el) return;
+function heatData(f){
   // tel per ronde, per buks en per schotnummer hoe vaak raak
   const tel = {}; let maxG = 0, maxK = 0; const rondes = new Set();
   wedstrijden.filter(w => f === null || w.id === f).forEach(w => statSpelers().forEach(p => {
@@ -4181,6 +4234,12 @@ function renderHeatmap(f){
     });
   }));
   const nrs = [...rondes].sort((a, b) => a - b);
+  return { tel, nrs, maxG, maxK };
+}
+function renderHeatmap(f){
+  const el = document.getElementById('statHeat');
+  if (!el) return;
+  const { tel, nrs, maxG, maxK } = heatData(f);
   if (!nrs.length) { el.innerHTML = '<div class="empty">Nog geen schoten.</div>'; return; }
   const cel = (nr, soort, i) => {
     const c = tel[`${nr}-${soort}-${i}`];
@@ -4230,6 +4289,23 @@ function seizoenVan(datum, start){
   const jaar = m >= start ? y : y - 1;
   return start === 1 ? String(jaar) : `${jaar}-${jaar + 1}`;
 }
+function seizoenData(zn){
+  const inst = seizoenInst();
+  const afgesloten = wedstrijden.filter(w => w.gevalideerd);
+  const weds = afgesloten.filter(w => seizoenVan(w.datum, inst.start) === zn).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+  if (!weds.length) return { weds, rijen: [] };
+  const tabel = inst.tabel.split(',').map(Number).filter(n => !isNaN(n));
+  const stand = {};
+  weds.forEach(w => uitslagRijen(w).rijen.forEach(r => {
+    const s = stand[r.p.id] = stand[r.p.id] || { p: r.p, pts: 0, n: 0, winst: 0, beste: 99, per: {} };
+    const pt = r.pos <= tabel.length ? tabel[r.pos - 1] : inst.rest;
+    s.pts += pt; s.n++; s.per[w.id] = pt; if (r.pos === 1) s.winst++; s.beste = Math.min(s.beste, r.pos);
+  }));
+  const rijen = Object.values(stand).sort((a, b) => b.pts - a.pts || b.winst - a.winst || a.beste - b.beste || a.p.name.localeCompare(b.p.name, 'nl'));
+  let vp = null, pos = 0;
+  rijen.forEach((r, i) => { const sl = `${r.pts}|${r.winst}|${r.beste}`; if (sl !== vp) { pos = i + 1; vp = sl; } r.pos = pos; });
+  return { weds, rijen };
+}
 function renderSeizoen(){
   const el = document.getElementById('statSeizoen');
   if (!el) return;
@@ -4246,18 +4322,8 @@ function renderSeizoen(){
   sk.innerHTML = seizoenen.map(z => `<option>${z}</option>`).join('') || '<option value="">geen</option>';
   if (seizoenen.includes(vorige)) sk.value = vorige;
   const zn = sk.value;
-  const weds = afgesloten.filter(w => seizoenVan(w.datum, inst.start) === zn).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+  const { weds, rijen } = seizoenData(zn);
   if (!weds.length) { el.innerHTML = '<div class="empty">Nog geen afgesloten wedstrijden in dit seizoen.</div>'; return; }
-  const tabel = inst.tabel.split(',').map(Number).filter(n => !isNaN(n));
-  const stand = {};
-  weds.forEach(w => uitslagRijen(w).rijen.forEach(r => {
-    const s = stand[r.p.id] = stand[r.p.id] || { p: r.p, pts: 0, n: 0, winst: 0, beste: 99, per: {} };
-    const pt = r.pos <= tabel.length ? tabel[r.pos - 1] : inst.rest;
-    s.pts += pt; s.n++; s.per[w.id] = pt; if (r.pos === 1) s.winst++; s.beste = Math.min(s.beste, r.pos);
-  }));
-  const rijen = Object.values(stand).sort((a, b) => b.pts - a.pts || b.winst - a.winst || a.beste - b.beste || a.p.name.localeCompare(b.p.name, 'nl'));
-  let vp = null, pos = 0;
-  rijen.forEach((r, i) => { const sl = `${r.pts}|${r.winst}|${r.beste}`; if (sl !== vp) { pos = i + 1; vp = sl; } r.pos = pos; });
   el.innerHTML = `<table><thead><tr><th>#</th><th>Schutter</th><th>Wedstr.</th><th>Gewonnen</th><th>Beste plaats</th>${weds.map(w => `<th title="${esc(w.naam)}">${esc(datumNL(w.datum)).slice(0, 5)}</th>`).join('')}<th>Punten</th></tr></thead><tbody>
     ${rijen.map(r => `<tr><td>${r.pos}</td><td style="text-align:left">${esc(r.p.name)}</td><td>${r.n}</td><td>${r.winst}</td><td>${r.beste}</td>${weds.map(w => `<td>${r.per[w.id] === undefined ? '–' : r.per[w.id]}</td>`).join('')}<td><b>${r.pts}</b></td></tr>`).join('')}
   </tbody></table>`;
@@ -4576,8 +4642,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v180</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v180</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v181</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v181</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4841,7 +4907,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v180';
+const APP_VERSIE = 'v181';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5001,6 +5067,12 @@ function tekenMeldBalk(){
     </div>` : '')
     + meldGroen.map(g => `<div style="background:#2e7d32;color:#fff;padding:10px 16px">${esc(g.tekst)}</div>`).join('');
   if (meldGroen.length) setTimeout(tekenMeldBalk, 1000);
+}
+// help: opent de handleiding op het hoofdstuk van het tabblad waar je nu bent
+function openHulp(){
+  const kaart = { wedstrijden: 'pc', punten: 'pc-scores', kaart: 'pc-scores', koppelen: 'koppelen', statistieken: 'statistieken', instellingen: 'instellingen', scorebord: 'scorebord' };
+  const h = location.hash.replace('#', '');
+  window.open('handleiding.html#' + (kaart[h] || 'pc'), '_blank', 'noopener');
 }
 function showViewNaam(naam){ const t = document.querySelector(`[data-view="${naam}"]`); if (t) t.click(); }
 setInterval(controleerMeldingen, 5000);

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Handleiding Schietkaart Rotem</title>
+<style>
+@page{size:A4;margin:18mm 17mm 20mm}
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:11pt;line-height:1.5;color:#222}
+h1{font-size:26pt;color:#2e5e3e;margin:0 0 6px}
+h2{font-size:17pt;color:#2e5e3e;border-bottom:2px solid #2e5e3e;padding-bottom:4px;margin:0 0 12px;page-break-after:avoid}
+h3{font-size:13pt;color:#2e5e3e;margin:18px 0 6px;page-break-after:avoid}
+.hoofdstuk{page-break-before:always}
+.cover{height:240mm;display:flex;flex-direction:column;justify-content:center}
+.cover p{font-size:13pt;color:#555}
+ol,ul{margin:4px 0 10px;padding-left:22px}
+li{margin:3px 0}
+.tip,.let{border-radius:8px;padding:8px 12px;margin:10px 0;page-break-inside:avoid}
+.tip{background:#eaf3e6;border-left:5px solid #2e5e3e}
+.let{background:#fdf2e2;border-left:5px solid #c47f17}
+table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:10pt;page-break-inside:avoid}
+th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}
+th{background:#2e5e3e;color:#fff}
+figure{margin:12px 0;text-align:center;page-break-inside:avoid}
+figcaption{font-size:9.5pt;color:#666;margin-top:4px}
+code{background:#f1f1f1;padding:1px 4px;border-radius:3px;font-size:10pt}
+.toc li{margin:5px 0}
+svg text{font-family:"DejaVu Sans",Arial,sans-serif}
+svg{max-width:100%;height:auto}
+.webbalk{position:sticky;top:0;background:#2e5e3e;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:5;margin:-8px -8px 16px}
+.webbalk a{color:#fff}
+.toc a{color:#2e5e3e;text-decoration:none}
+@media screen{body{max-width:820px;margin:0 auto;padding:8px}.cover{height:auto;padding:30px 0}.hoofdstuk{page-break-before:auto;margin-top:34px}}
+@media print{.webbalk{display:none}}
+</style></head><body>
+<div class="webbalk"><b style="flex:1">Handleiding Schietkaart Rotem</b><a href="#inhoud">Inhoud</a><a href="Handleiding-Schietkaart-Rotem.pdf" download>📄 PDF</a></div>
+
+<div class="cover">
+  <h1>Handleiding<br>Schietkaart Rotem</h1>
+  <p>Windbuksschieten · pc-app, iPad-app en beheerpagina</p>
+  <p style="margin-top:30px;font-size:11pt">Versies in deze handleiding: pc v181 · iPad v95 · beheer v14<br>December 2026</p>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="inhoud">Inhoud</h2>
+<ol class="toc">
+  <li><a href="#systeem">Hoe het systeem werkt</a></li>
+  <li><a href="#rollen">Inloggen en rollen</a></li>
+  <li><a href="#pc">De pc-app: wedstrijden aanmaken en spelen</a></li>
+  <li><a href="#koppelen">Koppelen van iPads (slepen of QR-code)</a></li>
+  <li><a href="#ipad">De iPad-app: de schietkaart invullen</a></li>
+  <li><a href="#scorebord">Het scorebord op tv</a></li>
+  <li><a href="#statistieken">Statistieken en rapporten</a></li>
+  <li><a href="#uitslag">De publieke uitslagpagina</a></li>
+  <li><a href="#instellingen">Instellingen</a></li>
+  <li><a href="#beheer">De beheerpagina</a></li>
+  <li><a href="#hosting">Nieuwe versie online zetten</a></li>
+  <li><a href="#problemen">Problemen oplossen</a></li>
+</ol>
+<div class="tip">In elke app staat een <b>?</b>-knop bovenaan. Die opent deze handleiding op het hoofdstuk van het scherm waar je bent.</div>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="systeem">1. Hoe het systeem werkt</h2>
+<p>Het systeem bestaat uit drie webpagina's die samen één database gebruiken (Firebase, project <b>schietkaart-rotem</b>):</p>
+<ul>
+  <li><b>Pc-app</b> (<code>/index.html</code>): de wedstrijdleiding. Hier maak je wedstrijden aan, kies je deelnemers, stel je rondes in en toon je het scorebord.</li>
+  <li><b>iPad-app</b> (<code>/ipad.html</code>): de schietkaart aan de kast of boom. Hier vul je per schot P (raak) of X (mis) in.</li>
+  <li><b>Beheerpagina</b> (<code>/beheer.html</code>): het dashboard voor de beheerder. Status van alle toestellen, fouten, activiteit en verbruik.</li>
+  <li><b>Uitslagpagina</b> (<code>/uitslag.html</code>): publieke uitslagen, zonder inloggen te bekijken.</li>
+</ul>
+<figure>
+<svg width="620" height="250" viewBox="0 0 620 250">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+  <rect x="230" y="95" width="160" height="60" rx="10" fill="#fdf2e2" stroke="#c47f17"/>
+  <text x="310" y="120" text-anchor="middle" font-size="14" font-weight="bold">Firebase</text>
+  <text x="310" y="140" text-anchor="middle" font-size="11">database + login</text>
+  <rect x="20" y="20" width="160" height="60" rx="10" fill="#eaf3e6" stroke="#2e5e3e"/>
+  <text x="100" y="46" text-anchor="middle" font-size="14" font-weight="bold">Pc-app</text>
+  <text x="100" y="64" text-anchor="middle" font-size="11">wedstrijdleiding</text>
+  <rect x="20" y="170" width="160" height="60" rx="10" fill="#eaf3e6" stroke="#2e5e3e"/>
+  <text x="100" y="196" text-anchor="middle" font-size="14" font-weight="bold">Scorebord (tv)</text>
+  <text x="100" y="214" text-anchor="middle" font-size="11">venster van de pc</text>
+  <rect x="440" y="20" width="160" height="60" rx="10" fill="#e6eef8" stroke="#2f6db5"/>
+  <text x="520" y="46" text-anchor="middle" font-size="14" font-weight="bold">iPads</text>
+  <text x="520" y="64" text-anchor="middle" font-size="11">één per kast of boom</text>
+  <rect x="440" y="170" width="160" height="60" rx="10" fill="#f1f1f1" stroke="#888"/>
+  <text x="520" y="196" text-anchor="middle" font-size="14" font-weight="bold">Beheerpagina</text>
+  <text x="520" y="214" text-anchor="middle" font-size="11">alleen kijken</text>
+  <line x1="182" y1="58" x2="232" y2="102" stroke="#555" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+  <line x1="438" y1="58" x2="388" y2="102" stroke="#555" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+  <line x1="438" y1="192" x2="390" y2="150" stroke="#555" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="100" y1="82" x2="100" y2="168" stroke="#555" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="300" y="80" text-anchor="middle" font-size="10" fill="#555">elke 5–6 seconden</text>
+</svg>
+<figcaption>Figuur 1 – Alle toestellen wisselen hun gegevens uit via de database.</figcaption>
+</figure>
+<h3>Synchroniseren</h3>
+<ul>
+  <li>De iPad haalt elke 5 seconden de gegevens van de pc op (wedstrijd, ronde, deelnemers, afgesloten, en de scores).</li>
+  <li>De pc haalt elke 6 seconden de scores van de iPads op.</li>
+  <li>Bij een verschil in scores <b>wint de pc altijd</b>. Wis je een score op de pc, dan verdwijnt die ook op de iPad.</li>
+  <li>Heeft een iPad even geen verbinding, dan bewaart hij zijn wijzigingen en stuurt ze zodra de verbinding terug is ("Niet verzonden" op de beheerpagina).</li>
+</ul>
+<div class="let">Open de apps altijd via het Firebase-adres (bv. <code>https://schietkaart-rotem.web.app/index.html</code>), niet via een Google Drive-link. Via Drive werkt inloggen niet (fout 400 origin_mismatch). Gebruik op pc en iPad Google Chrome.</div>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="rollen">2. Inloggen en rollen</h2>
+<p>Iedereen logt in met een eigen gebruikersnaam en wachtwoord. Een gebruikersnaam zonder @ wordt automatisch omgezet naar een account van de schutterij. Na het sluiten van de browser moet je opnieuw inloggen: dat is bewust, zodat niemand op een gedeelde pc verder kan.</p>
+<table>
+<tr><th>Rol</th><th>Wat mag deze rol</th></tr>
+<tr><td><b>Beheerder</b></td><td>Alles: instellingen, gebruikers, koppelen van iPads, iPads wissen, wedstrijden verwijderen, heropenen.</td></tr>
+<tr><td><b>Wedstrijdleider</b></td><td>Wedstrijden leiden: aanmaken, rondes kiezen en instellen, afsluiten, heropenen, verwijderen (met bevestiging van het eigen wachtwoord). Instellingen van wedstrijden.</td></tr>
+<tr><td><b>Boom</b></td><td>Account voor een iPad aan een kast of boom: schietkaart invullen.</td></tr>
+<tr><td><b>Kijker</b></td><td>Alleen bekijken: puntentelling, scorebord en overzicht.</td></tr>
+</table>
+<p>De rollen staan in de database onder <code>gebruikers</code>. Een beheerder kan ze aanpassen in Instellingen.</p>
+<h3>Bevestigen met je wachtwoord</h3>
+<p>Gevoelige acties (een wedstrijd verwijderen, een afgesloten wedstrijd heropenen) vragen opnieuw je wachtwoord. Er is geen gedeeld wachtwoord meer: je bevestigt altijd met je eigen account. Alleen een beheerder of wedstrijdleider kan bevestigen.</p>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="pc">3. De pc-app</h2>
+<figure>
+<svg width="640" height="60" viewBox="0 0 640 60">
+  <rect x="2" y="10" width="92" height="34" rx="8" fill="#2e5e3e"/><text x="48" y="32" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">Wedstrijden</text>
+  <text x="140" y="32" text-anchor="middle" font-size="11">Puntentelling</text>
+  <text x="230" y="32" text-anchor="middle" font-size="11">Schietkaart</text>
+  <text x="315" y="32" text-anchor="middle" font-size="11">Koppelen</text>
+  <text x="405" y="32" text-anchor="middle" font-size="11">Statistieken</text>
+  <text x="500" y="32" text-anchor="middle" font-size="11">Instellingen</text>
+  <circle cx="600" cy="27" r="13" fill="#fff" stroke="#2e5e3e" stroke-width="2"/><text x="600" y="32" text-anchor="middle" font-size="13" font-weight="bold" fill="#2e5e3e">?</text>
+</svg>
+<figcaption>Figuur 2 – De tabbladen bovenaan de pc-app. Het versienummer en de ?-knop staan naast de titel.</figcaption>
+</figure>
+<p>De app schaalt mee met het scherm: op een groot scherm worden letters en knoppen groter.</p>
+
+<h3>3.1 Een wedstrijd aanmaken</h3>
+<ol>
+  <li>Ga naar <b>Wedstrijden</b>.</li>
+  <li>Vul de <b>naam</b> en de <b>datum</b> in.</li>
+  <li>Kies de plaats: <b>Kast</b> (binnen) of <b>Buiten</b> (bomen).</li>
+  <li>Kies het <b>aantal kasten</b> (tot 4) of bomen.</li>
+  <li>Klik op <b>+ Toevoegen</b>. De wedstrijd verschijnt in de lijst "Gespeelde wedstrijden" met status <i>open</i>.</li>
+</ol>
+
+<h3>3.2 Deelnemers en indeling</h3>
+<ol>
+  <li>Klik bij de wedstrijd op <b>Deelnemers</b> en vink de schutters aan.</li>
+  <li>Zijn er twee of meer kasten of bomen actief, dan verdeel je de schutters daarna over de kasten (de <i>indeling</i>). Met één kast is dat niet nodig.</li>
+  <li>Met de knop <b>Kasten</b> (of Bomen) kies je welke kasten actief zijn.</li>
+</ol>
+
+<h3>3.3 Rondes en aantal buks</h3>
+<p>Per ronde stel je in hoeveel <b>grote</b> en <b>kleine buks</b> er geschoten worden.</p>
+<ul>
+  <li><b>Eén kast:</b> één aantal voor iedereen.</li>
+  <li><b>Meerdere kasten of bomen:</b> per kast een eigen aantal. Dat doe je in het venster <i>Ronde instellen</i> (✏) of op de schietkaart van een schutter: het aantal geldt dan voor de kast van die schutter.</li>
+</ul>
+<p>De app weigert een lager aantal als een schutter al meer schoten heeft. Een beheerder of wedstrijdleider kan met de rondekeuze naar een andere ronde gaan.</p>
+
+<h3 id="pc-scores">3.4 Scores invullen en valideren</h3>
+<p>In <b>Puntentelling</b> klap je een schutter open en vul je de schoten in. Met <b>Valideren</b> zet je de ronde van die schutter vast. Op het tabblad <b>Schietkaart</b> zie je de volledige kaart per schutter, met handtekening van de optekenaar als dat is ingesteld.</p>
+
+<h3>3.5 Afsluiten, heropenen en verwijderen</h3>
+<ul>
+  <li><b>Afsluiten:</b> de wedstrijd ligt vast. Op de iPads kan niets meer worden ingevuld en het scorebord toont de winnaar met confetti.</li>
+  <li><b>Heropenen:</b> vraagt bevestiging met je wachtwoord.</li>
+  <li><b>Verwijderen:</b> wist ook alle scores van die wedstrijd. Vraagt bevestiging.</li>
+  <li>Met <b>🔗 Uitslag</b> deel je de uitslag via een publieke link (hoofdstuk 8). Bij afsluiten gaat de einduitslag automatisch online.</li>
+  <li>Exports, verslagen en diploma's staan op het tabblad <b>Statistieken</b> (hoofdstuk 7).</li>
+</ul>
+<div class="tip">Elke belangrijke actie (afsluiten, heropenen, verwijderen, validaties, koppelen) komt in het activiteitenlogboek op de beheerpagina, met wie het deed en wanneer.</div>
+<h3>3.6 De meldingsbalk onderaan</h3>
+<ul>
+  <li><b>Rood</b> zolang er een probleem is: een iPad die aan een kast van een open wedstrijd hangt, is offline, of de pc heeft geen internet. Met <b>Bekijk</b> ga je naar Koppelen, met <b>✕</b> verberg je de balk 5 minuten.</li>
+  <li><b>Groen</b> gedurende 8 seconden: een iPad is terug online, of een iPad is gekoppeld.</li>
+  <li>Op het scorebord (tv) verschijnt de balk niet.</li>
+</ul>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="koppelen">4. Koppelen van iPads</h2>
+<p>Elke iPad hoort bij één kast of boom. Koppelen doet de beheerder op het tabblad <b>Koppelen</b> van de pc-app.</p>
+<figure>
+<svg width="620" height="270" viewBox="0 0 620 270">
+  <text x="20" y="22" font-size="13" font-weight="bold" fill="#2e5e3e">Niet gekoppeld</text>
+  <rect x="20" y="32" width="580" height="50" rx="8" fill="#f7f7f7" stroke="#bbb" stroke-dasharray="4 3"/>
+  <rect x="35" y="44" width="110" height="28" rx="14" fill="#eaf3e6" stroke="#2e7d32"/><circle cx="50" cy="58" r="5" fill="#2e7d32"/><text x="96" y="62" text-anchor="middle" font-size="11">iPad 3</text>
+  <rect x="155" y="44" width="110" height="28" rx="14" fill="#fdecec" stroke="#c0392b"/><circle cx="170" cy="58" r="5" fill="#c0392b"/><text x="216" y="62" text-anchor="middle" font-size="11">iPad 4 ✕</text>
+  <text x="400" y="62" font-size="10" fill="#777">sleep een iPad naar een kast ↓</text>
+  <g>
+    <rect x="40" y="110" width="160" height="110" rx="8" fill="#fff" stroke="#2e5e3e" stroke-width="2"/>
+    <line x1="60" y1="130" x2="180" y2="130" stroke="#999"/><line x1="60" y1="150" x2="180" y2="150" stroke="#999"/><line x1="60" y1="170" x2="180" y2="170" stroke="#999"/>
+    <text x="120" y="238" text-anchor="middle" font-size="12" font-weight="bold">Kast 1</text>
+    <rect x="65" y="185" width="110" height="26" rx="13" fill="#eaf3e6" stroke="#2e7d32"/><circle cx="80" cy="198" r="5" fill="#2e7d32"/><text x="126" y="202" text-anchor="middle" font-size="11">iPad 1</text>
+  </g>
+  <g>
+    <rect x="230" y="110" width="160" height="110" rx="8" fill="#fff" stroke="#2e5e3e" stroke-width="2"/>
+    <line x1="250" y1="130" x2="370" y2="130" stroke="#999"/><line x1="250" y1="150" x2="370" y2="150" stroke="#999"/><line x1="250" y1="170" x2="370" y2="170" stroke="#999"/>
+    <text x="310" y="238" text-anchor="middle" font-size="12" font-weight="bold">Kast 2</text>
+    <rect x="255" y="185" width="110" height="26" rx="13" fill="#fdf2e2" stroke="#c47f17"/><circle cx="270" cy="198" r="5" fill="#c47f17"/><text x="316" y="202" text-anchor="middle" font-size="11">iPad 2</text>
+  </g>
+  <text x="420" y="130" font-size="11"><tspan fill="#2e7d32">●</tspan> online (&lt; 1 minuut)</text>
+  <text x="420" y="152" font-size="11"><tspan fill="#c47f17">●</tspan> recent (&lt; 2 uur)</text>
+  <text x="420" y="174" font-size="11"><tspan fill="#c0392b">●</tspan> offline</text>
+  <text x="420" y="196" font-size="11"><tspan fill="#999">●</tspan> nooit gezien</text>
+</svg>
+<figcaption>Figuur 3 – Het tabblad Koppelen: iPads slepen naar de juiste kast of boom.</figcaption>
+</figure>
+<ol>
+  <li>Kies bovenaan de open wedstrijd. Je ziet de actieve kasten of bomen als rek.</li>
+  <li>Alle iPads starten onder <b>Niet gekoppeld</b>. Er gebeurt niets automatisch.</li>
+  <li><b>Sleep</b> een iPad naar de juiste kast of boom. Terugslepen naar "Niet gekoppeld" ontkoppelt hem.</li>
+  <li>De kleur toont of de iPad online is. Elke iPad stuurt elke 15 seconden een teken van leven.</li>
+  <li>Met <b>✕</b> wist een beheerder een iPad (na bevestiging). Doe dat alleen bij oude of dubbele toestellen.</li>
+</ol>
+<h3>4.1 Koppelen met een QR-code (aanbevolen)</h3>
+<figure>
+<svg width="620" height="150" viewBox="0 0 620 150">
+  <defs><marker id="q" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+  <rect x="10" y="10" width="180" height="120" rx="10" fill="#eaf3e6" stroke="#2e5e3e"/>
+  <text x="100" y="32" text-anchor="middle" font-size="12" font-weight="bold">Pc · Koppelen</text>
+  <g fill="#222"><rect x="70" y="42" width="60" height="60" fill="#fff" stroke="#222"/><rect x="75" y="47" width="15" height="15"/><rect x="110" y="47" width="15" height="15"/><rect x="75" y="82" width="15" height="15"/><rect x="96" y="66" width="8" height="8"/><rect x="110" y="86" width="10" height="10"/></g>
+  <text x="100" y="120" text-anchor="middle" font-size="11">▦ QR-code Kast 1</text>
+  <line x1="194" y1="70" x2="234" y2="70" stroke="#555" stroke-width="1.5" marker-end="url(#q)"/>
+  <rect x="240" y="10" width="170" height="120" rx="10" fill="#e6eef8" stroke="#2f6db5"/>
+  <text x="325" y="32" text-anchor="middle" font-size="12" font-weight="bold">iPad</text>
+  <text x="325" y="62" text-anchor="middle" font-size="11">📷 Koppelen</text>
+  <text x="325" y="84" text-anchor="middle" font-size="11">camera op de code</text>
+  <text x="325" y="106" text-anchor="middle" font-size="11">OK bevestigen</text>
+  <line x1="414" y1="70" x2="454" y2="70" stroke="#555" stroke-width="1.5" marker-end="url(#q)"/>
+  <rect x="460" y="10" width="150" height="120" rx="10" fill="#eaf3e6" stroke="#2e7d32"/>
+  <text x="535" y="32" text-anchor="middle" font-size="12" font-weight="bold">Klaar</text>
+  <text x="535" y="62" text-anchor="middle" font-size="11">naam: Kast 1</text>
+  <text x="535" y="84" text-anchor="middle" font-size="11">gekoppeld aan Kast 1</text>
+  <text x="535" y="106" text-anchor="middle" font-size="11">groene melding op pc</text>
+</svg>
+<figcaption>Figuur 3b – Koppelen met een QR-code.</figcaption>
+</figure>
+<ol>
+  <li>Klik op de pc, op het tabblad Koppelen, onder de kast of boom op <b>▦ QR-code</b> (beheerder of wedstrijdleider).</li>
+  <li>Tik op de iPad bovenaan op <b>📷 Koppelen</b>. De camera opent in de app. De eerste keer vraagt Chrome toestemming voor de camera: tik op <i>Sta toe</i>.</li>
+  <li>Richt de camera op de code en bevestig met <b>OK</b>.</li>
+  <li>De iPad krijgt automatisch de naam van de kast (bv. "Kast 1") en is binnen enkele seconden gekoppeld. Op de pc verschijnt een groene melding.</li>
+</ol>
+<div class="let">Scan altijd met de knop 📷 Koppelen in de app, niet met de camera-app van de iPad. De camera-app opent Safari, en Safari bewaart zijn gegevens apart van Chrome. Een QR-code is 10 minuten geldig en werkt alleen als hij op het pc-scherm getoond is. Heeft een andere iPad die naam al, dan wordt het bv. "Kast 1 (2)".</div>
+<div class="let">Elke iPad heeft een unieke naam. Krijgen twee iPads dezelfde naam, dan toont de app een waarschuwing. De naam wordt maar één keer gevraagd en blijft bewaard, ook na uitloggen.</div>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="ipad">5. De iPad-app</h2>
+<h3>5.1 Eerste keer</h3>
+<ol>
+  <li>Open <code>/ipad.html</code> in Chrome.</li>
+  <li>Log in met het account van de kast of boom.</li>
+  <li>Vraagt de app een naam, tik dan op <b>Annuleren</b> en gebruik <b>📷 Koppelen</b> om de QR-code van de kast te scannen (hoofdstuk 4). De iPad krijgt dan de juiste naam en koppeling.</li>
+</ol>
+<h3>5.2 De schietkaart invullen</h3>
+<figure>
+<svg width="620" height="220" viewBox="0 0 620 220">
+  <rect x="10" y="10" width="600" height="30" fill="#2e5e3e"/><text x="20" y="30" fill="#fff" font-size="12" font-weight="bold">Schietkaart  v93</text><text x="600" y="30" fill="#fff" font-size="11" text-anchor="end">Ronde 2 · Kast 1</text>
+  <rect x="10" y="45" width="600" height="32" fill="#f4f4f4" stroke="#ddd"/><text x="20" y="66" font-size="12">An</text>
+  <g font-size="12" text-anchor="middle"><rect x="160" y="50" width="34" height="22" fill="#eaf3e6"/><text x="177" y="66">P</text><rect x="200" y="50" width="34" height="22" fill="#fdecec"/><text x="217" y="66">X</text><rect x="240" y="50" width="34" height="22" fill="#eaf3e6"/><text x="257" y="66">P</text></g>
+  <text x="590" y="66" text-anchor="end" font-size="12">✓ 7</text>
+  <rect x="10" y="80" width="600" height="70" fill="#f4f8f2" stroke="#2e5e3e" stroke-width="2"/><text x="20" y="122" font-size="18" font-weight="bold">Bert</text>
+  <g font-size="22" text-anchor="middle" font-weight="bold"><rect x="160" y="90" width="56" height="50" rx="6" fill="#eaf3e6" stroke="#2e7d32"/><text x="188" y="124">P</text><rect x="224" y="90" width="56" height="50" rx="6" fill="#fff" stroke="#2e5e3e" stroke-width="2"/><rect x="288" y="90" width="56" height="50" rx="6" fill="#fff" stroke="#ccc"/></g>
+  <text x="590" y="122" text-anchor="end" font-size="12" fill="#2e5e3e">aan de beurt</text>
+  <rect x="10" y="153" width="600" height="32" fill="#fff" stroke="#ddd"/><text x="20" y="174" font-size="12" fill="#999">Chris</text>
+  <g><rect x="160" y="158" width="34" height="22" fill="#eee"/><rect x="200" y="158" width="34" height="22" fill="#eee"/><rect x="240" y="158" width="34" height="22" fill="#eee"/></g>
+  <text x="310" y="210" text-anchor="middle" font-size="10" fill="#777">De schutter aan de beurt krijgt een grotere rij; de andere vakjes zijn grijs.</text>
+</svg>
+<figcaption>Figuur 4 – Schietkaart op de iPad.</figcaption>
+</figure>
+<ul>
+  <li>De schutter die <b>aan de beurt</b> is, krijgt een grotere rij. Alleen bij hem kun je P of X tikken.</li>
+  <li>Tik op het volgende lege vakje en kies <b>P</b> (raak) of <b>X</b> (mis).</li>
+  <li><b>Dubbel tikken</b> op een ingevuld vakje: schot wijzigen. Die rij wordt dan ook groter.</li>
+  <li>Tik op de <b>naam</b> om een schutter te vervangen of toe te voegen.</li>
+  <li>Als alle schoten van de ronde zijn ingevuld, valideer je de rij. Daarna gaat de beurt naar de volgende schutter.</li>
+  <li>Letters en vakjes schalen mee met het scherm, ook bij draaien.</li>
+</ul>
+<h3>5.3 Tandwiel (instellingen)</h3>
+<p>Onder het tandwiel staan de naam van de iPad en de locatie. Die zijn beschermd: alleen een beheerder kan ze wijzigen, met zijn eigen wachtwoord. Het aantal buks per kast stel je in op de pc.</p>
+<div class="tip">Een afgesloten wedstrijd kan op de iPad niet meer worden aangepast. Je ziet dan een melding.</div>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="scorebord">6. Het scorebord op tv</h2>
+<p>Open het scorebord vanuit de pc-app in een apart venster en sleep dat naar de tv. Druk op F11 voor volledig scherm.</p>
+<h3>Eén kast of boom</h3>
+<ul>
+  <li>De <b>volgende schutter</b> staat in het midden tot zijn eerste schot.</li>
+  <li>Tijdens het schieten zie je de schietkaart groot: welke buks nog moeten en de telling.</li>
+  <li>Daarna het <b>podium</b> (plaats 1, 2, 3) en het klassement. Na elke ronde komen de plaatsen met een animatie in beeld.</li>
+</ul>
+<h3>Meerdere kasten of bomen</h3>
+<figure>
+<svg width="620" height="230" viewBox="0 0 620 230">
+  <g>
+    <rect x="20" y="10" width="280" height="110" rx="12" fill="#fff" stroke="#2e5e3e" stroke-width="2"/>
+    <text x="35" y="32" font-size="10" fill="#2e5e3e" font-weight="bold">KAST 1 · AAN DE BEURT · RONDE 2</text>
+    <circle cx="55" cy="66" r="18" fill="#ddd"/><text x="85" y="72" font-size="18" font-weight="bold">Bert</text>
+    <text x="35" y="105" font-size="10" fill="#666">Ronde: 6 van 10 · Totaal: 14 van 20 punten</text>
+    <rect x="20" y="130" width="280" height="80" rx="12" fill="#fff" stroke="#c47f17" stroke-width="2"/>
+    <text x="35" y="152" font-size="10" fill="#c47f17" font-weight="bold">KAST 1 · 1E PLAATS</text>
+    <text x="35" y="180" font-size="18" font-weight="bold">An</text>
+    <text x="35" y="200" font-size="10" fill="#666">17 punten</text>
+  </g>
+  <g>
+    <rect x="320" y="10" width="280" height="110" rx="12" fill="#fff" stroke="#2e5e3e" stroke-width="2"/>
+    <text x="335" y="32" font-size="10" fill="#2e5e3e" font-weight="bold">KAST 2 · AAN DE BEURT · RONDE 2</text>
+    <circle cx="355" cy="66" r="18" fill="#ddd"/><text x="385" y="72" font-size="18" font-weight="bold">Dirk</text>
+    <text x="335" y="105" font-size="10" fill="#666">Ronde: 3 van 8 · Totaal: 9 van 16 punten</text>
+    <rect x="320" y="130" width="280" height="80" rx="12" fill="#fff" stroke="#c47f17" stroke-width="2"/>
+    <text x="335" y="152" font-size="10" fill="#c47f17" font-weight="bold">KAST 2 · 1E PLAATS</text>
+    <text x="335" y="180" font-size="18" font-weight="bold">Els</text>
+    <text x="335" y="200" font-size="10" fill="#666">15 punten</text>
+  </g>
+</svg>
+<figcaption>Figuur 5 – Scorebord bij twee kasten: per kast wie aan de beurt is en wie op de 1e plaats staat.</figcaption>
+</figure>
+<ul>
+  <li>Per kast of boom twee kaders: <b>aan de beurt</b> (met punten van de ronde en het totaal, en het maximum volgens de ingestelde buks) en <b>1e plaats</b>.</li>
+  <li>Er is geen gemengd podium of klassement: elke kast staat apart.</li>
+</ul>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="statistieken">7. Statistieken en rapporten</h2>
+<p>Alle cijfers, rapporten en exports staan op het tabblad <b>Statistieken</b>. Bovenaan staat de kaart <b>Rapporten</b>.</p>
+<h3>7.1 Rapporten</h3>
+<ol>
+  <li>Kies de <b>Periode</b> (één wedstrijd of alle wedstrijden) en de <b>Schutter</b> (één of alle). Alle blokken op de pagina volgen die keuze.</li>
+  <li><b>📰 Wedstrijdverslag</b>: één pagina met podium, opvallende feiten, het verloop van de top 5 en de volledige uitslag. Kies daarvoor één wedstrijd.</li>
+  <li><b>⬇ Wedstrijd (.xlsx)</b> en <b>⬇ Totaal overzicht (.xlsx)</b>: exports voor Excel.</li>
+  <li><b>🎖 Diploma's</b>: diploma's bekijken en delen.</li>
+  <li><b>Volledig rapport als PDF</b>: vink de onderdelen aan en kies PDF opslaan, mailen of via WhatsApp.</li>
+</ol>
+<h3>7.2 Wat je op de pagina vindt</h3>
+<table>
+<tr><th>Blok</th><th>Wat zie je</th></tr>
+<tr><td>Schutterskaart</td><td>Eén schutter: foto, gemiddelde, vorm (laatste 5), trend ▲▼, beste wedstrijd, % raak groot en klein, langste reeks, grafiek en badges. Alle schutters: kleine kaarten, gesorteerd op vorm.</td></tr>
+<tr><td>Records en mijlpalen</td><td>Clubrecords (hoogste score, langste reeks, beste trefzekerheid, beste vorm, perfecte rondes, meeste wedstrijden) en badges zoals 25 wedstrijden, gewonnen, perfecte ronde.</td></tr>
+<tr><td>Onder druk</td><td>% raak in de laatste ronde tegenover de rondes ervoor. Een plus betekent beter op het einde.</td></tr>
+<tr><td>Heatmap per schot</td><td>Per ronde en schotnummer hoe vaak raak: groen vaak raak, rood vaak mis.</td></tr>
+<tr><td>Seizoensklassement</td><td>Punten per plaats over het seizoen (standaard 10-8-6-5-4-3-2-1, andere deelnemers 1). Je kiest het seizoen, de startmaand en de puntentabel. Alleen afgesloten wedstrijden tellen.</td></tr>
+<tr><td>Klassement per schutter</td><td>Totaal, gemiddelde, raak per buks met %, gemist.</td></tr>
+<tr><td>Per wedstrijd / Punten per wedstrijd</td><td>Totalen per wedstrijd en de punten van elke schutter per wedstrijd.</td></tr>
+<tr><td>Grafieken</td><td>Gemiddelde, verloop per ronde, raak en gemist, trefpercentage, groot en klein.</td></tr>
+</table>
+<div class="tip">Elk blok heeft een eigen <b>📄 PDF</b>-knop. Kies in het afdrukvenster "Opslaan als PDF" om het door te sturen.</div>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="uitslag">8. De publieke uitslagpagina</h2>
+<ol>
+  <li>Klik in de wedstrijdlijst op <b>🔗 Uitslag</b>. De uitslag gaat online en je krijgt een link, een QR-code en een WhatsApp-knop.</li>
+  <li>Iedereen met de link kan de uitslag bekijken, zonder in te loggen. Er staan alleen namen en punten op, geen foto's of contactgegevens.</li>
+  <li>Tijdens de wedstrijd wordt de tussenstand elke minuut bijgewerkt. Bij <b>afsluiten</b> gaat de einduitslag automatisch online.</li>
+  <li><code>/uitslag.html</code> zonder link toont alle gedeelde uitslagen. Bij meerdere kasten kun je per kast filteren.</li>
+  <li>Met <b>🚫 Niet meer publiek</b> haal je een uitslag weer offline. Een verwijderde wedstrijd verdwijnt ook van de publieke pagina.</li>
+</ol>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="instellingen">9. Instellingen</h2>
+<p>Op het tabblad <b>Instellingen</b> (beheerder; wedstrijdleider alleen het deel wedstrijden):</p>
+<table>
+<tr><th>Onderdeel</th><th>Wat stel je in</th></tr>
+<tr><td>Schutterij</td><td>Naam en logo (komen op scorebord en PDF).</td></tr>
+<tr><td>Puntentelling</td><td>Punten voor grote en kleine buks, raak en mis.</td></tr>
+<tr><td>Schutters</td><td>Leden toevoegen, wijzigen, foto, adres en e-mail.</td></tr>
+<tr><td>Back-up</td><td>Gegevens exporteren en terugzetten.</td></tr>
+<tr><td>Gebruikers</td><td>Accounts en rollen (alleen beheerder).</td></tr>
+</table>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="beheer">10. De beheerpagina</h2>
+<p>Open <code>/beheer.html</code> en log in als beheerder. Het versienummer staat naast de titel. De pagina ververst vanzelf.</p>
+<table>
+<tr><th>Onderdeel</th><th>Wat zie je</th></tr>
+<tr><td>Overzicht</td><td>Kerncijfers: aantal iPads online, wachtrijen, fouten.</td></tr>
+<tr><td>Activiteit</td><td>De laatste 40 acties: wie, wat, wanneer.</td></tr>
+<tr><td>Foutenlogboek</td><td>Fouten van de iPads.</td></tr>
+<tr><td>Waarschuwingen</td><td>Wat aandacht vraagt (bv. iPad offline tijdens een wedstrijd).</td></tr>
+<tr><td>Synchronisatie</td><td>Per iPad: kast of boom, laatste contact, versie, aantal niet verzonden, status. Filters en CSV-export.</td></tr>
+<tr><td>Grafieken</td><td>Activiteit in de tijd.</td></tr>
+<tr><td>Gegevens in de database</td><td>Hoeveel wedstrijden, schutters, enz.</td></tr>
+<tr><td>Verbruik</td><td>Links: link naar het officiële cijfer in Firebase. Rechts: eigen schatting per dag en deze maand.</td></tr>
+</table>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="hosting">11. Nieuwe versie online zetten</h2>
+<figure>
+<svg width="620" height="110" viewBox="0 0 620 110">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+  <g font-size="12" text-anchor="middle">
+  <rect x="5" y="25" width="135" height="60" rx="10" fill="#eaf3e6" stroke="#2e5e3e"/><text x="72" y="50" font-weight="bold">1. Uitpakken</text><text x="72" y="70" font-size="10">C:\hosting-plat</text>
+  <rect x="165" y="25" width="135" height="60" rx="10" fill="#eaf3e6" stroke="#2e5e3e"/><text x="232" y="50" font-weight="bold">2. Terminal</text><text x="232" y="70" font-size="10">cd C:\hosting-plat</text>
+  <rect x="325" y="25" width="135" height="60" rx="10" fill="#eaf3e6" stroke="#2e5e3e"/><text x="392" y="50" font-weight="bold">3. Deploy</text><text x="392" y="70" font-size="10">firebase deploy</text>
+  <rect x="485" y="25" width="130" height="60" rx="10" fill="#e6eef8" stroke="#2f6db5"/><text x="550" y="50" font-weight="bold">4. Controleren</text><text x="550" y="70" font-size="10">versienummer</text>
+  </g>
+  <line x1="142" y1="55" x2="162" y2="55" stroke="#555" marker-end="url(#b)"/><line x1="302" y1="55" x2="322" y2="55" stroke="#555" marker-end="url(#b)"/><line x1="462" y1="55" x2="482" y2="55" stroke="#555" marker-end="url(#b)"/>
+</svg>
+<figcaption>Figuur 6 – Een nieuwe versie online zetten.</figcaption>
+</figure>
+<ol>
+  <li>Pak het hostingpakket uit naar <code>C:\hosting-plat</code>. In die map moeten <code>firebase.json</code>, <code>.firebaserc</code> en de map <code>public</code> direct zichtbaar zijn.</li>
+  <li>Open een terminal en typ <code>cd C:\hosting-plat</code>. Controleer met <code>dir firebase.json</code>.</li>
+  <li>Eerste keer: <code>firebase login</code>.</li>
+  <li>Typ <code>firebase deploy --only hosting</code> en wacht op "Deploy complete!".</li>
+  <li>Open de apps en controleer het versienummer in de koptekst. Zie je nog een oude versie: Ctrl+F5 of een privévenster.</li>
+</ol>
+<div class="let">De databaseregels zitten niet in het hostingpakket. Die plak je apart in de Firebase-console: Realtime Database → Regels → Publiceren. Het regelbestand bevat het ID van de eigenaar: deel het niet.</div>
+</div>
+
+<div class="hoofdstuk">
+<h2 id="problemen">12. Problemen oplossen</h2>
+<table>
+<tr><th>Probleem</th><th>Oplossing</th></tr>
+<tr><td>"Not in a Firebase app directory"</td><td>De terminal staat in de verkeerde map. Ga naar de map waar <code>firebase.json</code> staat.</td></tr>
+<tr><td>Nog de oude versie te zien</td><td>Ctrl+F5 of een privévenster. Op iPad: Safari volledig sluiten en opnieuw openen.</td></tr>
+<tr><td>Fout 400 origin_mismatch</td><td>Open de app via <code>schietkaart-rotem.web.app</code>, niet via Google Drive.</td></tr>
+<tr><td>Fout 403 access_denied</td><td>In Google Cloud Console (project schietkaart-rotem) → OAuth consent screen → Test users: voeg je Google-account toe.</td></tr>
+<tr><td>iPad staat rood bij Koppelen</td><td>De iPad is offline of de app is gesloten. Controleer wifi en open de app.</td></tr>
+<tr><td>Logboek, verbruik of publieke uitslag werkt niet</td><td>De nieuwe databaseregels zijn nog niet gepubliceerd.</td></tr>
+<tr><td>Camera opent niet bij 📷 Koppelen</td><td>Sta de camera toe: iPad-instellingen → Chrome → Camera.</td></tr>
+<tr><td>Rode balk: iPad offline</td><td>Controleer wifi en of de schietkaart open staat op de iPad. De balk wordt vanzelf groen als de iPad terug is.</td></tr>
+<tr><td>"Geen rechten voor deze actie"</td><td>Je account heeft niet de juiste rol. Vraag de beheerder.</td></tr>
+<tr><td>Score komt terug na wissen</td><td>Wacht tot de iPad weer gesynchroniseerd is (ongeveer 10 seconden). De pc wint.</td></tr>
+</table>
+</div>
+
+</body></html>

@@ -44,7 +44,7 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
 </head>
 <body>
 <header class="kop">
-  <div><h1>Beheer Schietkaart<span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span></h1><div class="sub">Alleen-lezen overzicht · hier wijzig je niets</div></div>
+  <div><h1>Beheer Schietkaart<span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" onclick="window.open('handleiding.html#beheer', '_blank', 'noopener')" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button></h1><div class="sub">Alleen-lezen overzicht · hier wijzig je niets</div></div>
   <div class="acties"><span id="bijgewerkt" class="klein"></span><button class="ghost" onclick="ververs()">↻ Verversen</button><button class="ghost" onclick="uitloggen()">Uitloggen</button></div>
 </header>
 
@@ -169,7 +169,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v13';
+const APP_VERSIE = 'v14';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
