@@ -462,13 +462,13 @@ body.sb td.tot{color:var(--accent)}
   <!-- OVERZICHT -->
   <section id="view-overzicht" class="view">
     <div class="row" style="justify-content:space-between;margin-top:14px">
-      <div class="hint" style="margin:0">Klassement over alle wedstrijden. Het gemiddelde houdt rekening met het aantal gespeelde wedstrijden.</div>
-      <button id="xlsxBtn">⬇ Totaal overzicht (.xlsx)</button>
+      <div class="hint" style="margin:0">Rapporten, verslagen en exports vind je op het tabblad Statistieken.</div>
+      <button id="xlsxBtn" hidden>⬇ Totaal overzicht (.xlsx)</button>
     </div>
 
 
 
-    <div class="card">
+    <div class="card" hidden>
       <h2>Wedstrijden</h2>
       <div class="tablewrap" id="wedLijst"></div>
     </div>
@@ -519,10 +519,8 @@ body.sb td.tot{color:var(--accent)}
       <div id="wedBeheer"></div>
 
       <div class="hint">Een wedstrijd verwijderen wist ook de scores ervan.</div>
-      <div class="row" style="margin-top:14px">
-        <button class="ghost" id="expWedBtn">⬇ Deze wedstrijd (.xlsx)</button>
-        <button class="ghost" id="expTotaalBtn2">⬇ Totaal overzicht (.xlsx)</button>
-      </div>
+      <div class="hint">Exports (.xlsx), verslagen en PDF's vind je op het tabblad Statistieken.</div>
+      <div hidden><button id="expWedBtn"></button><button id="expTotaalBtn2"></button></div>
     </div>
   </section>
 
@@ -680,7 +678,8 @@ body.sb td.tot{color:var(--accent)}
 
 <section id="view-statistieken" class="view">
   <div class="card">
-    <h2>PDF maken</h2>
+    <h2>Rapporten</h2>
+    <div class="meta" style="margin-bottom:6px">Alle rapporten en exports staan hier. Kies de periode en de schutter: alle blokken hieronder volgen die keuze.</div>
     <div class="row" style="margin-bottom:8px">
       <label class="meta" style="flex:1">Periode:
         <select id="statFilter" style="margin-left:6px;min-width:220px"></select>
@@ -688,8 +687,14 @@ body.sb td.tot{color:var(--accent)}
       <label class="meta" style="flex:1">Schutter:
         <select id="statSpeler" style="margin-left:6px;min-width:180px"></select>
       </label>
-      <select id="pdfSpeler" style="flex:1;min-width:180px"></select>
+      <select id="pdfSpeler" hidden></select>
     </div>
+    <div class="row" style="margin-bottom:10px">
+      <button onclick="verslagVoorKeuze()">📰 Wedstrijdverslag</button>
+      <button class="ghost" onclick="exportGekozenWed()">⬇ Wedstrijd (.xlsx)</button>
+      <button class="ghost" onclick="exportTotaal()">⬇ Totaal overzicht (.xlsx)</button>
+    </div>
+    <h3 style="margin:6px 0">Volledig rapport als PDF</h3>
     <div class="row" id="pdfOnderdelen" style="margin-bottom:10px"></div>
     <div class="row">
       <button id="pdfMaak">📄 PDF opslaan</button>
@@ -744,12 +749,7 @@ body.sb td.tot{color:var(--accent)}
     <div class="tablewrap" id="statSeizoen"></div>
   </div>
 
-  <div class="card blok-stat" id="blokVerslag">
-    <div class="row" style="justify-content:space-between"><h2>Wedstrijdverslag</h2><button onclick="verslagVoorKeuze()">📰 Verslag maken</button></div>
-    <div class="meta">Eén pagina per wedstrijd: podium, verloop per ronde, opvallende feiten en de volledige uitslag. Kies bovenaan één wedstrijd. Je vindt het verslag ook bij de knop 🔗 Uitslag in de wedstrijdlijst.</div>
-  </div>
-
-  <div class="card">
+  <div class="card" hidden>
     <h2>Klassement over alle wedstrijden</h2>
     <div class="meta">Het gemiddelde is per gespeelde wedstrijd, zodat schutters met verschillend aantal wedstrijden eerlijk vergeleken worden.</div>
     <div class="tablewrap" id="totaalKlassement"></div>
@@ -770,25 +770,25 @@ body.sb td.tot{color:var(--accent)}
     <div class="tablewrap" id="statWed"></div>
   </div>
 
-  <div class="card blok-stat" id="blokVerloop">
+  <div class="card blok-stat" id="blokVerloop" hidden>
     <div class="row" style="justify-content:space-between"><h2>Verloop per ronde</h2><button class="ghost" onclick="printBlok('blokVerloop')">📄 PDF</button></div>
     <div class="meta">Gemiddeld aantal punten per schutter, per ronde. Laat zien of de scores in de loop van de wedstrijd stijgen of dalen.</div>
     <div id="statVerloop"></div>
   </div>
 
-  <div class="card blok-stat" id="blokTrefschot">
+  <div class="card blok-stat" id="blokTrefschot" hidden>
     <div class="row" style="justify-content:space-between"><h2>Trefpercentage per schotnummer</h2><button class="ghost" onclick="printBlok('blokTrefschot')">📄 PDF</button></div>
     <div class="meta">Hoe vaak raak op het 1e, 2e, 3e... schot van een ronde. Helpt zien of schutters op het begin of op het eind beter scoren.</div>
     <div id="statTrefschot"></div>
   </div>
 
-  <div class="card blok-stat" id="blokSerie">
+  <div class="card blok-stat" id="blokSerie" hidden>
     <div class="row" style="justify-content:space-between"><h2>Langste reeks raak</h2><button class="ghost" onclick="printBlok('blokSerie')">📄 PDF</button></div>
     <div class="meta">Het grootste aantal schoten dat achter elkaar raak was.</div>
     <div id="statSerie"></div>
   </div>
 
-  <div class="card blok-stat" id="blokBeste">
+  <div class="card blok-stat" id="blokBeste" hidden>
     <div class="row" style="justify-content:space-between"><h2>Persoonlijk beste en deelname</h2><button class="ghost" onclick="printBlok('blokBeste')">📄 PDF</button></div>
     <div id="statBeste"></div>
   </div>
@@ -799,7 +799,7 @@ body.sb td.tot{color:var(--accent)}
     <div id="statVerdeling"></div>
   </div>
 
-  <div class="card blok-stat" id="blokBuks">
+  <div class="card blok-stat" id="blokBuks" hidden>
     <div class="row" style="justify-content:space-between"><h2>Grote en kleine buks</h2><button class="ghost" onclick="printBlok('blokBuks')">📄 PDF</button></div>
     <div class="tablewrap" id="statBuks"></div>
   </div>
@@ -3556,7 +3556,8 @@ function vulPdfKeuzes(){
   }
 }
 function pdfGekozen(){
-  const sp = document.getElementById('pdfSpeler').value;
+  const spSel = document.getElementById('statSpeler');
+  const sp = spSel && spSel.value ? spSel.value : 'alle';
   const wv = String(statFilterWed() === null ? 'alle' : statFilterWed());
   const onderdelen = [...document.querySelectorAll('#pdfOnderdelen input:checked')].map(i => i.value);
   return {
@@ -3986,7 +3987,7 @@ function renderStatistieken(){
   const rijen = statSpelers().map(p => ({ p, s: statsVoor(p.id, f) })).filter(r => r.s.gespeeld).sort((a, b) => b.s.gemiddelde - a.s.gemiddelde || b.s.totaal - a.s.totaal);
   document.getElementById('statKlassement').innerHTML = rijen.length ? `
     <table><thead><tr><th>#</th><th>Schutter</th><th>Wedstrijden</th><th>Totaal</th><th>Gemiddeld</th><th>Groot raak</th><th>Klein raak</th><th>Gemist</th><th>% raak</th></tr></thead><tbody>
-    ${rijen.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(r.p.name)}</td><td>${r.s.gespeeld}</td><td>${fmt(r.s.totaal)}</td><td>${fmt2(r.s.gemiddelde)}</td><td>${r.s.gR}</td><td>${r.s.kR}</td><td>${r.s.mis}</td><td>${r.s.pctRaak}%</td></tr>`).join('')}
+    ${rijen.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(r.p.name)}</td><td>${r.s.gespeeld}</td><td>${fmt(r.s.totaal)}</td><td>${fmt2(r.s.gemiddelde)}</td><td>${r.s.gR} (${r.s.pctGroot}%)</td><td>${r.s.kR} (${r.s.pctKlein}%)</td><td>${r.s.mis}</td><td>${r.s.pctRaak}%</td></tr>`).join('')}
     </tbody></table>` : '<div class="empty">Nog geen schoten in deze periode.</div>';
 
   const wrijen = wedstrijden.filter(w => f === null || w.id === f).map(w => {
@@ -4263,9 +4264,16 @@ function renderSeizoen(){
 }
 
 // ---------- wedstrijdverslag ----------
+async function exportGekozenWed(){
+  const f = statFilterWed();
+  if (f === null) { alert('Kies bij Periode één wedstrijd.'); return; }
+  const oud = activeWed;
+  activeWed = f;
+  try { await exportWedstrijd(); } finally { activeWed = oud; }
+}
 function verslagVoorKeuze(){
   const f = statFilterWed();
-  if (f === null) { alert('Kies bovenaan bij Periode één wedstrijd.'); return; }
+  if (f === null) { alert('Kies bij Periode één wedstrijd.'); return; }
   maakVerslag(f);
 }
 function verloopSVG(top, maxR){
@@ -4372,7 +4380,6 @@ async function deelUitslag(id){
     <div class="meta">${w.gevalideerd ? '' : 'Tijdens de wedstrijd wordt de tussenstand elke minuut bijgewerkt. '}Bij afsluiten verschijnt de einduitslag automatisch.</div>
     <div class="actions">
       <button class="ghost" onclick="stopPubliek(${w.id})">🚫 Niet meer publiek</button>
-      <button class="ghost" onclick="maakVerslag(${w.id})">📰 Verslag afdrukken</button>
       <a class="ghost" href="https://wa.me/?text=${encodeURIComponent('Uitslag ' + w.naam + ': ' + adres)}" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 12px;border:1px solid #ccc;border-radius:8px">💬 WhatsApp</a>
       <button onclick="closeModal()">Klaar</button>
     </div>`;
@@ -4569,8 +4576,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v179</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v179</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v180</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v180</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4834,7 +4841,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v179';
+const APP_VERSIE = 'v180';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
