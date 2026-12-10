@@ -554,6 +554,16 @@ body.sb td.tot{color:var(--accent)}
     </div>
 
     <div class="card" data-sub="backup">
+      <h2>☁ Back-up in de cloud</h2>
+      <div class="meta">Automatisch na elke wedstrijd en elke 6 uur bij wijzigingen. De 20 nieuwste blijven bewaard. Terugzetten kan op elke pc: log daar in en klik hier op Terugzetten. Op een nieuwe, lege pc vraagt de app dit zelf.</div>
+      <div class="row" style="margin:8px 0">
+        <button onclick="cloudBackup('handmatig').then(toonCloudBackups)">☁ Nu back-up maken</button>
+        <button class="ghost" onclick="toonCloudBackups()">↻ Lijst vernieuwen</button>
+      </div>
+      <div class="tablewrap" id="cloudLijst"><div class="meta">Klik op Lijst vernieuwen.</div></div>
+    </div>
+
+    <div class="card" data-sub="backup">
       <h2>Koppeling met de iPad</h2>
       <div class="meta" id="syncPcStatus">Nog niet gesynchroniseerd.</div>
       <div class="row" style="margin-top:8px">
@@ -688,7 +698,7 @@ body.sb td.tot{color:var(--accent)}
       <button onclick="verslagVoorKeuze()">📰 Wedstrijdverslag</button>
       <button class="ghost" onclick="exportGekozenWed()">⬇ Wedstrijd (.xlsx)</button>
       <button class="ghost" onclick="exportTotaal()">⬇ Totaal overzicht (.xlsx)</button>
-      <button class="ghost" onclick="volledigeBackup('handmatig')">💾 Volledige back-up</button>
+      <button class="ghost" onclick="cloudBackup('handmatig')">☁ Back-up in de cloud</button>
     </div>
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       <div class="hint" style="margin:0" id="dipStatus"></div>
@@ -1050,6 +1060,7 @@ function normaliseerData(){
 }
 function saveAll(){
   planBackup();
+  if (typeof planCloud === 'function' && fbIngelogd()) planCloud();
   if (typeof liveSync === 'function' && liveDb) liveSync();
   try {
     localStorage.setItem(DATA_KEY, JSON.stringify({ players, wedstrijden, nextPlayerId, nextWedId, activeWed, announce, openPlayer, schietPid, lastShot }));
@@ -1646,8 +1657,8 @@ function validateWed(){
   w.gevalideerd = true;
   logActie('Wedstrijd afgesloten', w.naam);
   publiceerUitslag(w);
-  // na elke wedstrijd: automatisch een volledige back-up
-  setTimeout(() => volledigeBackup('na ' + w.naam), 1500);
+  // na elke wedstrijd: automatisch een back-up in de cloud
+  setTimeout(() => cloudBackup('na ' + w.naam), 1500);
   ontgrendeldWed[w.id] = false;
   openPlayer = null;
   saveAll();
@@ -1664,8 +1675,8 @@ function afsluitenWed(id){
   w.gevalideerd = true;
   logActie('Wedstrijd afgesloten', w.naam);
   publiceerUitslag(w);
-  // na elke wedstrijd: automatisch een volledige back-up
-  setTimeout(() => volledigeBackup('na ' + w.naam), 1500);
+  // na elke wedstrijd: automatisch een back-up in de cloud
+  setTimeout(() => cloudBackup('na ' + w.naam), 1500);
   ontgrendeldWed[w.id] = false;
   openPlayer = null;
   saveAll();
@@ -4348,6 +4359,100 @@ function renderSeizoen(){
 }
 
 // ---------- wedstrijdverslag ----------
+// ---------- back-up in de cloud ----------
+// De volledige gegevens van de pc (schutters, wedstrijden met alle schoten, instellingen) staan normaal alleen op deze pc.
+// Daarom gaat er een kopie naar de database: na elke wedstrijd en elke 6 uur bij wijzigingen. De 20 nieuwste blijven bewaard.
+// Op elke andere pc terug te zetten via Instellingen › Back-up, of te downloaden op de beheerpagina.
+const CLOUD_MAX = 20;
+function backupObject(){
+  return { app: 'windbuksschieten', formaat: 1, gemaakt: new Date().toISOString(), pts, schut, players, wedstrijden, nextPlayerId, nextWedId, activeWed, locaties: getLocaties() };
+}
+function cloudSleutel(){ return new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-'); }
+async function cloudBackup(reden, stil){
+  if (!fbIngelogd() || !['beheerder', 'wedstrijdleider'].includes(mijnRol)) return false;
+  if (!players.length && !wedstrijden.length) return false; // een lege pc overschrijft niets
+  try {
+    const u = fbAuth.currentUser;
+    const sleutel = cloudSleutel();
+    const meta = { gemaakt: Date.now(), reden: reden || '', door: u ? String(u.email || '').split('@')[0] : '?', wedstrijden: wedstrijden.length, schutters: players.length };
+    const r = await fetch(await fbUrl(SYNC_URL, 'backups/' + sleutel), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta, data: JSON.stringify(backupObject()) }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    try { localStorage.setItem('winbuck-cloudLaatst', String(Date.now())); } catch (e) {}
+    // oudste wegdoen
+    const lijst = Object.keys((await (await fetch(await fbUrl(SYNC_URL, 'backups', 'shallow=true'))).json()) || {}).sort();
+    for (const oud of lijst.slice(0, Math.max(0, lijst.length - CLOUD_MAX))) await fetch(await fbUrl(SYNC_URL, 'backups/' + oud), { method: 'DELETE' });
+    if (!stil && typeof meldBalk === 'function') meldBalk('groen', '✓ Back-up in de cloud bewaard' + (reden ? ' (' + reden + ')' : ''));
+    return true;
+  } catch (e) {
+    if (!stil) alert('De back-up in de cloud is niet gelukt: ' + e.message + '\nZijn de nieuwe databaseregels al gepubliceerd?');
+    return false;
+  }
+}
+let cloudTimer = null;
+function planCloud(){
+  const laatst = Number(localStorage.getItem('winbuck-cloudLaatst') || 0);
+  if (Date.now() - laatst < 6 * 3600 * 1000 || cloudTimer) return;
+  cloudTimer = setTimeout(() => { cloudTimer = null; cloudBackup('automatisch', true); }, 2 * 60 * 1000);
+}
+async function cloudLijst(){
+  const ids = Object.keys((await (await fetch(await fbUrl(SYNC_URL, 'backups', 'shallow=true'))).json()) || {}).sort().reverse();
+  const lijst = [];
+  for (const id of ids) { const m = await (await fetch(await fbUrl(SYNC_URL, `backups/${id}/meta`))).json(); lijst.push({ id, ...(m || {}) }); }
+  return lijst;
+}
+async function toonCloudBackups(){
+  const el = document.getElementById('cloudLijst');
+  if (!el) return;
+  el.innerHTML = '<div class="meta">Laden…</div>';
+  try {
+    const lijst = await cloudLijst();
+    el.innerHTML = lijst.length ? `<table><thead><tr><th>Wanneer</th><th>Reden</th><th>Door</th><th>Wedstr.</th><th>Schutters</th><th></th></tr></thead><tbody>
+      ${lijst.map(b => `<tr><td>${b.gemaakt ? new Date(b.gemaakt).toLocaleString('nl-BE') : esc(b.id)}</td><td>${esc(b.reden || '')}</td><td>${esc(b.door || '')}</td><td>${b.wedstrijden ?? ''}</td><td>${b.schutters ?? ''}</td>
+        <td><button class="ghost" onclick="cloudTerugzetten('${esc(b.id)}')">↺ Terugzetten</button> <button class="ghost" onclick="cloudDownload('${esc(b.id)}')">⬇</button></td></tr>`).join('')}
+      </tbody></table>` : '<div class="meta">Nog geen back-ups in de cloud.</div>';
+  } catch (e) { el.innerHTML = '<div class="meta">Kon de lijst niet laden: ' + esc(e.message) + '</div>'; }
+}
+async function cloudData(id){
+  const t = await (await fetch(await fbUrl(SYNC_URL, `backups/${id}/data`))).json();
+  return typeof t === 'string' ? JSON.parse(t) : null;
+}
+async function cloudTerugzetten(id){
+  if (!(await controleerWw('een back-up terug te zetten'))) return;
+  const d = await cloudData(id).catch(() => null);
+  if (!d || d.app !== 'windbuksschieten') { alert('Deze back-up kon niet worden gelezen.'); return; }
+  const vervang = confirm(`Back-up van ${new Date(d.gemaakt).toLocaleString('nl-BE')} laden.\n\nOK = VERVANGEN: alles op deze pc wordt overschreven.\nAnnuleren = SAMENVOEGEN: bestaande gegevens blijven, nieuwe worden toegevoegd.`);
+  if (vervang && !confirm('Weet je zeker dat je alle gegevens op deze pc wilt vervangen?')) return;
+  if (vervang) replaceFromBackup(d); else mergeBackup(d);
+  if (d.schut) { schut = { ...SCHUT_DEFAULT, ...d.schut }; saveSchut(); }
+  saveAll();
+  logActie('Back-up teruggezet', id + (vervang ? ' (vervangen)' : ' (samengevoegd)'));
+  renderInstellingen();
+  alert(vervang ? 'Gegevens vervangen door de back-up.' : 'Back-up samengevoegd met de gegevens op deze pc.');
+}
+async function cloudDownload(id){
+  const t = await (await fetch(await fbUrl(SYNC_URL, `backups/${id}/data`))).json();
+  if (typeof t !== 'string') { alert('Deze back-up kon niet worden gelezen.'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+  a.download = `windbuksschieten-backup-${id}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// nieuwe (lege) pc: aanbieden om de laatste back-up uit de cloud te laden
+async function nieuwePcControle(){
+  if (players.length || wedstrijden.length || !['beheerder', 'wedstrijdleider'].includes(mijnRol)) return;
+  try {
+    const lijst = await cloudLijst();
+    if (!lijst.length) return;
+    const b = lijst[0];
+    if (!confirm(`Op deze pc staan nog geen gegevens.\n\nIn de cloud staat een back-up van ${new Date(b.gemaakt).toLocaleString('nl-BE')} (${b.wedstrijden} wedstrijden, ${b.schutters} schutters).\n\nNu laden?`)) return;
+    const d = await cloudData(b.id);
+    replaceFromBackup(d);
+    if (d.schut) { schut = { ...SCHUT_DEFAULT, ...d.schut }; saveSchut(); }
+    saveAll();
+    logActie('Back-up geladen op nieuwe pc', b.id);
+    location.reload();
+  } catch (e) {}
+}
 // ---------- volledige back-up van de database ----------
 // Downloadt de hele database als één bestand. Gebeurt automatisch bij het afsluiten van een wedstrijd
 // (en ook naar Drive als die gekoppeld is). Terugzetten: Firebase-console > Realtime Database > JSON importeren.
@@ -4684,8 +4789,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v185</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v185</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v186</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v186</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -4710,7 +4815,7 @@ const laadStart = Date.now();
 // het laadscherm blijft minstens 3,5 seconden staan, zodat de animatie zichtbaar is
 async function wachtMinimaal(){ const r = 3500 - (Date.now() - laadStart); if (r > 0) await new Promise(x => setTimeout(x, r)); }
 fbAuth.onAuthStateChanged(async u => {
-  if (u) setTimeout(startLive, 500);
+  if (u) { setTimeout(startLive, 500); setTimeout(() => { nieuwePcControle(); planCloud(); }, 5000); }
   loginBekend = true;
   const m = document.getElementById('loginModal');
   if (!u) { m.hidden = false; loginFormTonen(); return; }
@@ -4959,7 +5064,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v185';
+const APP_VERSIE = 'v186';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5256,6 +5361,8 @@ function bladVoorIpad(w){
 }
 async function syncPcUitsturen(force){
   if (alleenLezen) return false;
+  // een lege pc (nieuw toestel, nog geen back-up geladen) mag de gedeelde gegevens nooit leegmaken
+  if (!players.length && !wedstrijden.length) return false;
   publiekBijwerken();
   await fotosOmhoog(players.map(p => ({ key: 'pc-' + p.id, foto: p.foto || null, fotoVer: p.fotoVer || (p.foto ? (p.fotoVer = Date.now()) : 0) })));
   const body = {

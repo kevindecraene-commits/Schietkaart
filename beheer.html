@@ -95,7 +95,11 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
   </section>
 
   <section class="kaart">
-    <h2>Back-up naar Drive</h2>
+    <h2>Back-ups</h2>
+    <h3 style="margin:4px 0">☁ In de cloud</h3>
+    <div id="cloudBeheer"><span class="klein">Laden…</span></div>
+    <div class="klein">Download een back-up en laad hem op een andere pc via Instellingen › Back-up › Gegevens laden (.json), of zet hem daar rechtstreeks terug uit de cloud.</div>
+    <h3 style="margin:12px 0 4px">Google Drive</h3>
     <div id="backup"><span class="klein">Laden…</span></div>
   </section>
 
@@ -169,7 +173,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v17';
+const APP_VERSIE = 'v18';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -195,6 +199,25 @@ const APP_VERSIE = 'v17';
   document.querySelectorAll('.app-versie').forEach(e => { e.textContent = APP_VERSIE; });
 setInterval(controleer, 60000);
 })();
+async function toonCloudBeheer(){
+  const el = document.getElementById('cloudBeheer');
+  if (!el) return;
+  try {
+    const ids = Object.keys((await (await fetch(await url('backups', 'shallow=true'))).json()) || {}).sort().reverse();
+    const rijen = [];
+    for (const id of ids) { const m = (await (await fetch(await url(`backups/${id}/meta`))).json()) || {}; rijen.push({ id, ...m }); }
+    el.innerHTML = rijen.length ? rijen.map(b => `<div class="rij"><span>${b.gemaakt ? new Date(b.gemaakt).toLocaleString('nl-BE') : escHtml(b.id)} · ${escHtml(b.reden || '')} · ${b.wedstrijden ?? '?'} wedstr.</span><span><button onclick="cloudDownloadBeheer('${escHtml(b.id)}')">⬇</button></span></div>`).join('')
+      : '<div class="klein">Nog geen back-ups in de cloud. De pc maakt ze automatisch na elke wedstrijd.</div>';
+  } catch (e) { el.innerHTML = '<div class="fout">Laden mislukt: ' + escHtml(e.message) + '</div>'; }
+}
+async function cloudDownloadBeheer(id){
+  const t = await (await fetch(await url(`backups/${id}/data`))).json();
+  if (typeof t !== 'string') { alert('Deze back-up kon niet worden gelezen.'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+  a.download = `windbuksschieten-backup-${id}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
 async function volledigeBackupBeheer(){
   try {
     const r = await fetch(await url(''));
@@ -367,6 +390,7 @@ async function ververs(){
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
     toonIpads();
     toonLogboek();
+    toonCloudBeheer();
     toonVerbruik();
     document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
