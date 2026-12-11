@@ -219,7 +219,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v22';
+const APP_VERSIE = 'v23';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -264,7 +264,8 @@ async function regelsControleren(toon){
     ['back-ups in de cloud', 'backups/_regeltest', { meta: { test: true } }],
     ['publieke uitslag', 'publiek/_regeltest', { test: true }],
     ['verbruik', 'verbruik/_regeltest/beheer', 0],
-    ['nieuw wachtwoord (loginversie)', 'loginversie/_regeltest', 2]
+    ['nieuw wachtwoord (loginversie)', 'loginversie/_regeltest', 2],
+    ['schutterspagina’s', 'kaarten/_regeltest', { test: true }]
   ];
   const res = {};
   for (const [naam, pad, waarde] of proeven) {
