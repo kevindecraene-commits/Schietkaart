@@ -55,7 +55,7 @@ div.wed{display:flex;justify-content:space-between;gap:10px;padding:12px 4px;bor
 .pijl{font-weight:900;margin-left:4px}.pijl.op{color:#3fa34d}.pijl.neer{color:#d9534f}
 tr.nu td{background:#eef4ef}
 .knoppen{display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px}
-.knoppen button{border:1px solid #ccc;background:#fff;border-radius:999px;padding:6px 14px;font-size:.9rem;cursor:pointer}
+.knoppen button{border:1px solid #ccc;color:var(--tekst);background:#fff;border-radius:999px;padding:6px 14px;font-size:.9rem;cursor:pointer}
 /* gsm: minder kolommen, alles leesbaar zonder zijwaarts te scrollen */
 @media (max-width:600px){
   main{padding:10px}
@@ -65,7 +65,7 @@ tr.nu td{background:#eef4ef}
   .pod .n{font-size:.95rem}.pod .pl{font-size:1.3rem}
   header h1{font-size:1.2rem}
   .beurt .bn{font-size:1.3rem}
-  .knoppen{display:none}
+  .knoppen .tvknop{display:none}
 }
 /* scorebordweergave: groot en donker, zoals op de tv */
 body.tv{background:#13261b;color:#f2efe6}
@@ -94,6 +94,79 @@ body.tv a{color:#f3c94b}
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
 <script>
+/* ---------- PDF voor bezoekers: wat je op het scherm ziet, als bestand ---------- */
+function laadJs(src){ return new Promise((ok, nok) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = nok; document.head.appendChild(e); }); }
+async function pdfKlaar(){
+  if (!(window.jspdf && window.jspdf.jsPDF)) await laadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const t = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  if (!t.autoTable) await laadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+  return new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+}
+// emoji en tekens die het standaardlettertype niet kent, weglaten
+const pdfTxt = v => String(v == null ? '' : v).replace(/[\u{1F000}-\u{1FFFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F\u200D▶›↑↓▲▼]/gu, '').replace(/\s+/g, ' ').trim();
+function pdfKop(doc, titel, sub){
+  doc.setFillColor(46, 94, 62); doc.rect(0, 0, 210, 24, 'F');
+  doc.setTextColor(255); doc.setFontSize(9); doc.text(pdfTxt(document.getElementById('schutterij').textContent), 14, 8);
+  doc.setFontSize(16); doc.setFont(undefined, 'bold'); doc.text(pdfTxt(titel), 14, 16); doc.setFont(undefined, 'normal');
+  doc.setFontSize(9); if (sub) doc.text(pdfTxt(sub), 14, 21);
+  doc.setTextColor(0);
+  return 30;
+}
+function pdfVoet(doc){
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`Afgedrukt op ${new Date().toLocaleString('nl-BE')} · pagina ${i}/${n}`, 14, 290); }
+}
+const PDF_TABEL = { theme: 'grid', styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [46, 94, 62], textColor: 255 }, alternateRowStyles: { fillColor: [246, 243, 236] }, margin: { left: 14, right: 14 } };
+function pdfBewaar(doc, naam){ pdfVoet(doc); doc.save(pdfTxt(naam).replace(/[^A-Za-z0-9À-ÿ _-]/g, '').replace(/\s+/g, '-') + '.pdf'); }
+async function maakPdf(){
+  let doc;
+  try { doc = await pdfKlaar(); } catch (e) { alert('De PDF kon niet gemaakt worden. Controleer de internetverbinding.'); return; }
+  if (id && data) {
+    // uitslag of tussenstand van één wedstrijd
+    const w = data;
+    let rijen = w.rijen || [];
+    if (kastFilter) { rijen = rijen.filter(r => r.kast === kastFilter); let vp = null, pos = 0; rijen = rijen.map((r, i) => { if (r.pts !== vp) { pos = i + 1; vp = r.pts; } return { ...r, pos }; }); }
+    const y = pdfKop(doc, w.naam + (kastFilter ? ' – ' + kastFilter : ''), `${datum(w.datum)} · ${w.afgesloten ? 'Einduitslag' : 'Tussenstand'}`);
+    const nR = w.rondes || 0, kasten = (w.kasten || []).length && !kastFilter;
+    doc.autoTable({ ...PDF_TABEL, startY: y,
+      head: [['#', 'Schutter', ...(kasten ? ['Kast'] : []), ...[...Array(nR).keys()].map(i => 'R' + (i + 1)), 'Groot', 'Klein', 'Punten']],
+      body: rijen.map(r => [r.pos, pdfTxt(r.naam), ...(kasten ? [pdfTxt(r.kast)] : []), ...(r.rondes || []).map(fmt), `${r.gR}/${r.gN}`, `${r.kR}/${r.kN}`, fmt(r.pts)]),
+      columnStyles: { 0: { halign: 'center', cellWidth: 10 } }, didParseCell: c => { if (c.section === 'body' && c.row.raw[0] === 1) c.cell.styles.fontStyle = 'bold'; } });
+    pdfBewaar(doc, 'uitslag-' + w.naam);
+  } else if (weergave === 'stat') {
+    const st = alles._statistieken || {}, sch = st.schutters || {};
+    if (gekozen && sch[gekozen]) {
+      const k = sch[gekozen];
+      let y = pdfKop(doc, k.naam, `Statistieken · ${k.aantal} wedstrijden`);
+      doc.autoTable({ ...PDF_TABEL, startY: y, head: [['Gemiddeld', 'Vorm', 'Trend', '% raak', '% groot', '% klein']],
+        body: [[fmt(k.gem), `${fmt(k.vorm)} (laatste ${k.vormN})`, k.trend == null ? '-' : (k.trend > 0 ? '+' : '') + fmt(k.trend), k.pctT + '%', k.pctG + '%', k.pctK + '%']] });
+      y = doc.lastAutoTable.finalY + 6;
+      doc.setFontSize(10);
+      const regels = [];
+      if (k.seizoen) regels.push(`Seizoen ${k.seizoen.naam}: ${k.seizoen.pos}e plaats van ${k.seizoen.van}, ${fmt(k.seizoen.pts)} seizoenspunten${k.seizoen.winst ? `, ${k.seizoen.winst}x gewonnen` : ''}`);
+      if (k.beste) regels.push(`Beste wedstrijd: ${fmt(k.beste.pts)} punten op ${datum(k.beste.datum)} (${k.beste.naam})${k.reeks ? ` · langste reeks raak: ${k.reeks}` : ''}`);
+      if ((k.mijlpalen || []).length) regels.push('Badges: ' + k.mijlpalen.map(pdfTxt).join(' · '));
+      regels.forEach(r => { doc.text(pdfTxt(r), 14, y, { maxWidth: 182 }); y += 6; });
+      doc.autoTable({ ...PDF_TABEL, startY: y + 2, head: [['Datum', 'Wedstrijd', 'Plaats', 'Punten']],
+        body: (k.historie || []).slice().reverse().map(x => [datum(x.datum), pdfTxt(x.naam) + (x.off ? ' (officieel)' : '') + (x.open ? ' (bezig)' : ''), x.pos ? `${x.pos} / ${x.van}` : '-', fmt(x.pts)]) });
+      pdfBewaar(doc, 'statistieken-' + k.naam);
+    } else {
+      const rij = Object.values(sch).sort((a, b) => b.gem - a.gem || b.aantal - a.aantal);
+      rij.forEach((r, i) => { r.pos = i && r.gem === rij[i - 1].gem ? rij[i - 1].pos : i + 1; });
+      const y = pdfKop(doc, 'Statistieken', 'Alle schutters, gerangschikt op het gemiddelde per wedstrijd');
+      doc.autoTable({ ...PDF_TABEL, startY: y, head: [['#', 'Schutter', 'Gemiddeld', 'Vorm', '% raak', 'Wedstrijden', 'Seizoen']],
+        body: rij.map(r => [r.pos, pdfTxt(r.naam), fmt(r.gem), fmt(r.vorm), r.pctT + '%', r.aantal, r.seizoen ? r.seizoen.pos + 'e' : '-']) });
+      pdfBewaar(doc, 'statistieken-alle-schutters');
+    }
+  } else {
+    // kalender
+    const kal = alles._kalender || { items: [] };
+    const y = pdfKop(doc, 'Kalender', kal.seizoen ? 'Seizoen ' + kal.seizoen : '');
+    doc.autoTable({ ...PDF_TABEL, startY: y, head: [['Datum', 'Wedstrijd', 'Plaats', 'Status', 'Winnaar']],
+      body: (kal.items || []).map(x => [new Date(x.datum + 'T12:00:00').toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), pdfTxt(x.naam) + (x.off ? ' (officieel)' : ''), x.plaats || '', x.status === 'afgesloten' ? 'gespeeld' : x.status === 'bezig' ? 'nu bezig' : 'gepland', pdfTxt(x.winnaar || '')]) });
+    pdfBewaar(doc, 'kalender' + (kal.seizoen ? '-' + kal.seizoen : ''));
+  }
+}
 const DB = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m/publiek';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Number.isInteger(n) ? String(n) : Number(n).toFixed(1).replace('.', ',');
@@ -142,7 +215,7 @@ function toonLijst(a){
   toonLive(liveAan);
 }
 function tabsHTML(){
-  return `<div class="tabs"><button class="${weergave === 'kal' ? 'aan' : ''}" onclick="kiesWeergave('kal')">📅 Kalender en uitslagen</button><button class="${weergave === 'stat' ? 'aan' : ''}" onclick="kiesWeergave('stat')">📊 Statistieken</button></div>`;
+  return `<div class="knoppen"><button class="pdfknop" onclick="maakPdf()">📄 PDF</button></div><div class="tabs"><button class="${weergave === 'kal' ? 'aan' : ''}" onclick="kiesWeergave('kal')">📅 Kalender en uitslagen</button><button class="${weergave === 'stat' ? 'aan' : ''}" onclick="kiesWeergave('stat')">📊 Statistieken</button></div>`;
 }
 function adresBijwerken(){
   const q = new URLSearchParams();
@@ -238,7 +311,7 @@ function teken(){
     ${rijen.map(r => `<tr class="${aanBeurt.has(r.naam) ? 'nu' : ''}"><td>${r.pos}</td><td class="nm">${aanBeurt.has(r.naam) ? '▶ ' : ''}${esc(r.naam)}${pijl(r.naam)}</td>${kasten.length && !kastFilter ? `<td class="det">${esc(r.kast)}</td>` : ''}${(r.rondes || []).map(v => `<td class="det">${fmt(v)}</td>`).join('')}<td class="det">${r.gR}/${r.gN}</td><td class="det">${r.kR}/${r.kN}</td><td class="pt">${fmt(r.pts)}</td></tr>`).join('') || '<tr><td colspan="9">Nog geen schoten.</td></tr>'}
     </tbody></table></div>`;
   document.getElementById('inhoud').innerHTML = `
-    <div class="knoppen"><button onclick="wisselTv()">${tv ? '📋 Gewone weergave' : '📺 Scorebord'}</button></div>
+    <div class="knoppen"><button class="pdfknop" onclick="maakPdf()">📄 PDF</button><button class="tvknop" onclick="wisselTv()">${tv ? '📋 Gewone weergave' : '📺 Scorebord'}</button></div>
     ${kasten.length ? `<div class="filters"><button class="${kastFilter ? '' : 'aan'}" onclick="zetKast('')">Alle</button>${kasten.map(k => `<button class="${kastFilter === k ? 'aan' : ''}" onclick="zetKast(this.textContent)">${esc(k)}</button>`).join('')}</div>` : ''}
     ${tv && beurtHtml ? `<div class="tvraster"><div>${beurtHtml}</div>${tabel}</div>` : `${beurtHtml}${rijen.length ? `<div class="kaart"><div class="pod">${pod}</div></div>` : ''}${tabel}`}
     <div class="zacht" style="text-align:center"><span id="livebalk"></span> · Bijgewerkt om ${new Date(w.bijgewerkt || Date.now()).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · <a href="?">alle uitslagen</a></div>`;
