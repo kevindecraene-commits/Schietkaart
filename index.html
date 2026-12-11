@@ -689,18 +689,8 @@ body.sb td.tot{color:var(--accent)}
       </div>
       <div class="hint">Deze naam staat op de diploma's en in de Excel-export.</div>
       <div style="padding:12px 0;border-bottom:1px solid var(--border)">
-        <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="alleUitslagenPubliek" onchange="zetAllePubliek(this.checked)" style="width:20px;height:20px"> Alle uitslagen automatisch publiek</label>
-        <div class="hint">Elke wedstrijd staat dan vanzelf op de uitslagpagina: live tijdens het schieten en als einduitslag na het afsluiten. In de kalender kan je dan elke wedstrijd aanklikken. Een wedstrijd die je niet wil tonen, haal je eruit met 🔗 Uitslag → 🚫 Niet meer publiek.</div>
-        <button class="ghost" style="margin-top:6px" onclick="alleOudeUitslagenOnline()">⬆ Alle bestaande uitslagen nu online zetten</button>
-      </div>
-      <div style="padding:12px 0;border-bottom:1px solid var(--border)">
-        <div style="font-weight:600;margin-bottom:6px">Logo</div>
-        <img id="logoPrev" class="logo-prev" alt="" style="display:none">
-        <div class="row">
-          <label class="lbl-btn">📂 Ander logo kiezen<input type="file" id="logoIn" accept="image/*" hidden></label>
-          <button class="ghost" id="logoDel">Logo verwijderen</button>
-        </div>
-        <div class="hint">Het logo van de schutterij staat er al in. Je kunt het vervangen door een ander bestand (liefst onder 500 KB).</div>
+        <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="alleUitslagenPubliek" onchange="zetAllePubliek(this.checked)" style="width:20px;height:20px"> Lopende wedstrijden live te volgen op de uitslagpagina</label>
+        <div class="hint">Iedereen met het adres van de uitslagpagina kan een lopende wedstrijd live volgen (namen en punten, zonder wachtwoord). Na het afsluiten blijft de einduitslag nog 24 uur staan en verdwijnt dan vanzelf. Een wedstrijd die je niet wil tonen, haal je eruit met 🔗 Uitslag → 🚫 Niet meer publiek.</div>
       </div>
       <div class="field" style="border-bottom:none">
         <span>Na validatie vragen of diploma's gemaakt moeten worden</span>
@@ -916,7 +906,7 @@ body.sb td.tot{color:var(--accent)}
   </details>
 
   <div data-stab="schutter" class="card blok-stat" id="blokProfiel">
-    <div class="row" style="justify-content:space-between"><h2>Schutterskaart</h2><div class="row"><button class="ghost" onclick="deelSchutter()" title="Link naar de statistieken van deze schutter op de uitslagpagina">🔗 Persoonlijke link</button><button class="ghost" onclick="printBlok('blokProfiel')">📄 PDF</button></div></div>
+    <div class="row" style="justify-content:space-between"><h2>Schutterskaart</h2><button class="ghost" onclick="printBlok('blokProfiel')">📄 PDF</button></div>
     <div class="meta">Kies bovenaan één schutter voor de volledige kaart. Vorm en trend kijken naar alle wedstrijden, in volgorde van datum.</div>
     <div id="statProfiel"></div>
   </div>
@@ -1126,102 +1116,23 @@ async function wwOpslaan(){
 function wwWijzigen(){ if (!fbIngelogd()) { alert('Log eerst in.'); return; } korpsModal(wwWijzigHTML()); setTimeout(() => document.getElementById('wwOud').focus(), 50); }
 function wwSluit(){ korpsModalSluit(); }
 
-/* ---------- statistieken en kalender op de publieke uitslagpagina (zonder in te loggen) ---------- */
-function publiekeSchutter(p){
-  const oud = window.rapportPreset;
-  window.rapportPreset = { ...(oud || {}), soort: 'alle' }; // de persoonlijke pagina telt altijd alle wedstrijden
-  try {
-    const pr = profielVan(p);
-    const inst = seizoenInst();
-    const zn = seizoenVan(vandaag(), inst.start);
-    const sz = zn ? seizoenData(zn) : { rijen: [] };
-    const mijn = sz.rijen.find(r => r.p.id === p.id);
-    const r1 = v => Math.round(v * 10) / 10;
-    return {
-      naam: p.name, schutterij: schut.naam || '', bijgewerkt: Date.now(),
-      aantal: pr.weds.length, gem: r1(pr.gem), vorm: r1(pr.vormGem), vormN: pr.vorm.length, trend: pr.trend,
-      pctT: pr.pctT, pctG: pr.pctG, pctK: pr.pctK, reeks: pr.reeks, perfect: pr.perfect, winst: pr.winst,
-      beste: pr.beste ? { pts: pr.beste.pts, naam: pr.beste.w.naam, datum: pr.beste.w.datum } : null,
-      mijlpalen: mijlpalen(pr),
-      seizoen: mijn ? { naam: zn, pos: mijn.pos, van: sz.rijen.length, pts: mijn.pts, winst: mijn.winst } : null,
-      historie: pr.weds.map((w, i) => {
-        const u = uitslagRijen(w).rijen;
-        const r = u.find(x => x.p.id === p.id);
-        return { datum: w.datum, naam: w.naam, pts: pr.scores[i], pos: r ? r.pos : null, van: u.length, off: isOfficieel(w) || undefined, open: !w.gevalideerd || undefined };
-      }).slice(-40)
-    };
-  } finally { window.rapportPreset = oud; }
-}
-// alle schutters samen, voor het kopje Statistieken op de uitslagpagina (iedereen mag dit zien)
-function publiekeStatistieken(){
-  const lijst = players.map(p => ({ p, d: publiekeSchutter(p) })).filter(x => x.d.aantal > 0)
-    .sort((a, b) => a.p.name.localeCompare(b.p.name, 'nl'));
-  const schutters = {};
-  lijst.forEach(({ p, d }) => { delete d.schutterij; delete d.bijgewerkt; schutters['s' + p.id] = d; });
-  return { schutterij: schut.naam || '', schutters };
-}
-// kalender: geplande en gespeelde wedstrijden van dit en volgend seizoen, met een link naar gedeelde uitslagen
-function publiekeKalender(){
-  const inst = seizoenInst();
-  const nu = seizoenVan(vandaag(), inst.start);
-  const items = wedstrijden.filter(w => w.datum && seizoenVan(w.datum, inst.start) >= nu)
-    .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.id - b.id)
-    .map(w => {
-      const pub = w.publiek && !w.publiekUit;
-      const u = pub ? uitslagRijen(w).rijen : [];
-      return { datum: w.datum, naam: w.naam, plaats: isBuiten(w) ? 'Buiten' : 'Kast', off: isOfficieel(w) || undefined,
-        status: w.gevalideerd ? 'afgesloten' : Object.values(w.entries || {}).some(e => e.shots && e.shots.length) ? 'bezig' : 'gepland',
-        uitslag: pub ? String(w.id) : undefined, winnaar: pub && w.gevalideerd && u[0] ? u[0].naam : undefined };
-    });
-  return { schutterij: schut.naam || '', seizoen: nu, items };
-}
-// persoonlijke link: rechtstreeks naar de statistieken van één schutter op de uitslagpagina
-function schutterAdres(p){ return publiekAdres('').replace(/\?.*$/, '') + '?stat=1&s=s' + p.id; }
-async function deelSchutter(){
-  const spelers = statSpelers();
-  if (spelers.length !== 1) { alert('Kies bovenaan één schutter.'); return; }
-  const p = players.find(x => x.id === spelers[0].id);
-  // de statistieken meteen online zetten, zodat de link direct werkt
-  if (!alleenLezen && ['beheerder', 'wedstrijdleider'].includes(mijnRol) && fbIngelogd()) {
-    try { const st = publiekeStatistieken(); if (await publiekZet('publiek/_statistieken', st)) window.statInhoud = JSON.stringify(st); } catch (e) {}
-  }
-  const adres = schutterAdres(p);
-  let qrSvg = '';
-  try { await laadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); const q = qrcode(0, 'M'); q.addData(adres); q.make(); qrSvg = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) {}
-  document.getElementById('modalBox').innerHTML = `
-    <h2>Persoonlijke link: ${esc(p.name)}</h2>
-    <p>Deze link opent de uitslagpagina bij <b>📊 Statistieken</b>, met ${esc(p.name)} al gekozen: gemiddelde, vorm, % raak, plaats in het seizoen, badges, grafiek en alle wedstrijden. Zonder in te loggen. De cijfers worden vanzelf bijgewerkt.</p>
-    <div class="row"><input id="pubLink" value="${esc(adres)}" readonly style="flex:1" onclick="this.select()"><button onclick="navigator.clipboard.writeText(document.getElementById('pubLink').value).then(() => this.textContent = '✓ Gekopieerd')">Kopieer</button></div>
-    ${qrSvg ? `<div style="width:180px;margin:10px auto;background:#fff;padding:6px;border-radius:8px">${qrSvg}</div>` : ''}
-    <div class="actions">
-      <a class="ghost" href="https://wa.me/?text=${encodeURIComponent('Jouw schietstatistieken: ' + adres)}" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 12px;border:1px solid #ccc;border-radius:8px">💬 WhatsApp</a>
-      <button onclick="closeModal()">Klaar</button>
-    </div>`;
-  const sv = document.querySelector('#modalBox svg'); if (sv) { sv.style.width = '100%'; sv.style.height = 'auto'; }
-  document.getElementById('modal').hidden = false;
-}
-// automatisch bijwerken (alleen als er iets veranderd is): kalender na 3 s, statistieken hoogstens elke minuut
-window.kalInhoud = window.kalInhoud || '';
-window.statInhoud = window.statInhoud || '';
-let statWacht = null, kalWacht = null;
-async function publiekZet(pad, inhoud){
-  const r = await fetch(await fbUrl(SYNC_URL, pad), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...inhoud, bijgewerkt: Date.now() }) });
-  return r.ok;
-}
-function kalenderEnKaartenBijwerken(){
-  if (alleenLezen || !['beheerder', 'wedstrijdleider'].includes(mijnRol) || !fbIngelogd()) return;
-  if (!kalWacht) kalWacht = setTimeout(async () => {
-    kalWacht = null;
-    const k = publiekeKalender(), inhoud = JSON.stringify(k);
-    if (inhoud === window.kalInhoud) return;
-    try { if (await publiekZet('publiek/_kalender', k)) window.kalInhoud = inhoud; } catch (e) {}
-  }, 3000);
-  if (!statWacht) statWacht = setTimeout(async () => {
-    statWacht = null;
-    const st = publiekeStatistieken(), inhoud = JSON.stringify(st);
-    if (inhoud === window.statInhoud) return;
-    try { if (await publiekZet('publiek/_statistieken', st)) window.statInhoud = inhoud; } catch (e) {}
-  }, window.statInhoud ? 60000 : 5000);
+/* ---------- publieke pagina: alleen om lopende wedstrijden live te volgen ---------- */
+// Een afgesloten wedstrijd blijft nog 24 uur zichtbaar (einduitslag) en verdwijnt daarna vanzelf van de pagina.
+// Oude gegevens van vroegere versies (kalender, statistieken) worden opgeruimd.
+const PUBLIEK_NA_AFSLUITEN = 24 * 3600 * 1000;
+function nogPubliek(w){ return !w.gevalideerd || (w.afgeslotenOp && Date.now() - w.afgeslotenOp < PUBLIEK_NA_AFSLUITEN); }
+let opruimWacht = null, opgeruimdOud = false;
+function publiekOpruimen(){
+  if (alleenLezen || !['beheerder', 'wedstrijdleider'].includes(mijnRol) || !fbIngelogd() || opruimWacht) return;
+  opruimWacht = setTimeout(async () => {
+    opruimWacht = null;
+    const del = async pad => { try { await fetch(await fbUrl(SYNC_URL, pad), { method: 'DELETE' }); } catch (e) {} };
+    if (!opgeruimdOud) { opgeruimdOud = true; await del('publiek/_kalender'); await del('publiek/_statistieken'); }
+    for (const w of wedstrijden.filter(x => x.publiek && !nogPubliek(x))) {
+      await del('publiek/' + w.id);
+      w.publiek = false; delete w.pubVinger;
+    }
+  }, 5000);
 }
 /* ---------- officiële wedstrijd: korpskaart (ploegen van 6, inschieten en kaveling) ---------- */
 // Een officiële wedstrijd heeft w.soort = 'officieel' en w.korps = { inRondes, kavRondes, ploegen: [...] }.
@@ -1925,7 +1836,7 @@ function normaliseerData(){
   if (uidNieuw) { try { localStorage.setItem(DATA_KEY, JSON.stringify({ players, wedstrijden, nextPlayerId, nextWedId, activeWed, announce, openPlayer, schietPid, lastShot })); } catch (e) {} }
 }
 function saveAll(){
-  if (typeof publiekBijwerken === 'function' && window.pubLaatst && !alleenLezen && location.hash !== '#scorebord') setTimeout(() => { publiekBijwerken(); kalenderEnKaartenBijwerken(); }, 0);
+  if (typeof publiekBijwerken === 'function' && window.pubLaatst && !alleenLezen && location.hash !== '#scorebord') setTimeout(() => { publiekBijwerken(); publiekOpruimen(); }, 0);
   planBackup();
   if (typeof planCloud === 'function' && fbIngelogd()) planCloud();
   if (typeof liveSync === 'function' && liveDb) liveSync();
@@ -2525,6 +2436,7 @@ function validateWed(){
   if (!aantal) { alert('Er zijn nog geen schoten in deze wedstrijd.'); return; }
   if (!confirm(`${w.naam} valideren? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
+  w.afgeslotenOp = Date.now();
   logActie('Wedstrijd afgesloten', w.naam);
   if (uitslagMagPubliek(w)) publiceerUitslag(w);
   // na elke wedstrijd: automatisch een back-up in de cloud
@@ -2543,6 +2455,7 @@ function afsluitenWed(id){
   if (!aantal) { alert('Er zijn nog geen schoten in deze wedstrijd.'); return; }
   if (!confirm(`${w.naam} afsluiten? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
+  w.afgeslotenOp = Date.now();
   logActie('Wedstrijd afgesloten', w.naam);
   if (uitslagMagPubliek(w)) publiceerUitslag(w);
   // na elke wedstrijd: automatisch een back-up in de cloud
@@ -5537,7 +5450,7 @@ async function deelUitslag(id){
     <p>Iedereen met deze link kan de ${w.gevalideerd ? 'uitslag' : 'tussenstand'} bekijken, zonder in te loggen. Alleen namen en punten staan erop, geen foto's of contactgegevens.</p>
     <div class="row"><input id="pubLink" value="${esc(adres)}" readonly style="flex:1" onclick="this.select()"><button onclick="navigator.clipboard.writeText(document.getElementById('pubLink').value).then(() => this.textContent = '✓ Gekopieerd')">Kopieer</button></div>
     ${qrSvg ? `<div style="width:180px;margin:10px auto;background:#fff;padding:6px;border-radius:8px">${qrSvg}</div>` : ''}
-    <div class="meta">${w.gevalideerd ? '' : 'Tijdens de wedstrijd loopt de tussenstand live mee. '}Bij afsluiten verschijnt de einduitslag automatisch. Alle wedstrijden van het seizoen staan in de kalender op <a href="${esc(publiekAdres(''))}" target="_blank">de uitslagpagina</a>.</div>
+    <div class="meta">${w.gevalideerd ? '' : 'Tijdens de wedstrijd loopt de tussenstand live mee. '}Bij afsluiten verschijnt de einduitslag automatisch. Daarna blijft de einduitslag nog 24 uur zichtbaar.</div>
     <div class="actions">
       <button class="ghost" onclick="stopPubliek(${w.id})">🚫 Niet meer publiek</button>
       <a class="ghost" href="https://wa.me/?text=${encodeURIComponent('Uitslag ' + w.naam + ': ' + adres)}" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 12px;border:1px solid #ccc;border-radius:8px">💬 WhatsApp</a>
@@ -5556,7 +5469,7 @@ function uitslagMagPubliek(w){ return !w.publiekUit && (w.publiek || schut.alleU
 function wedHeeftSchoten(w){ return Object.values(w.entries || {}).some(e => e && e.shots && e.shots.length); }
 function vingerafdruk(t){ let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h); }
 function publiekBijwerken(){
-  wedstrijden.filter(w => uitslagMagPubliek(w) && wedHeeftSchoten(w)).forEach(w => {
+  wedstrijden.filter(w => uitslagMagPubliek(w) && wedHeeftSchoten(w) && nogPubliek(w)).forEach(w => {
     const inhoud = JSON.stringify({ ...publiekeData(w), bijgewerkt: 0 });
     const vinger = vingerafdruk(inhoud);
     if (vinger === w.pubVinger || inhoud === window.pubInhoud[w.id] || window.pubWacht[w.id]) return;
@@ -5572,19 +5485,8 @@ function publiekBijwerken(){
 function zetAllePubliek(aan){
   schut.alleUitslagenPubliek = !!aan;
   saveSchut();
-  logActie(aan ? 'Alle uitslagen automatisch publiek' : 'Uitslagen niet meer automatisch publiek', '');
+  logActie(aan ? 'Lopende wedstrijden live publiek' : 'Lopende wedstrijden niet meer automatisch publiek', '');
   if (aan) publiekBijwerken();
-}
-function alleOudeUitslagenOnline(){
-  if (!fbIngelogd() || alleenLezen) { alert('Log in als beheerder of wedstrijdleider.'); return; }
-  const lijst = wedstrijden.filter(w => !w.publiekUit && wedHeeftSchoten(w));
-  if (!lijst.length) { alert('Er zijn nog geen wedstrijden met schoten.'); return; }
-  if (!confirm(`${lijst.length} wedstrijd(en) online zetten op de uitslagpagina?`)) return;
-  if (schut.alleUitslagenPubliek === false) { schut.alleUitslagenPubliek = true; saveSchut(); document.getElementById('alleUitslagenPubliek').checked = true; }
-  lijst.forEach(w => { delete w.pubVinger; });
-  publiekBijwerken();
-  logActie('Alle uitslagen online gezet', `${lijst.length} wedstrijden`);
-  alert('De uitslagen worden nu online gezet. Dat duurt enkele seconden.');
 }
 // ---------- uitleg bij de statistieken (muis erover, of tikken op de iPad) ----------
 const UITLEG_BLOK = {
@@ -6092,8 +5994,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v203</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v203</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v204</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v204</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6370,7 +6272,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v203';
+const APP_VERSIE = 'v204';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;

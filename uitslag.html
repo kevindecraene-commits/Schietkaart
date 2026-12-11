@@ -133,38 +133,6 @@ async function maakPdf(){
       body: rijen.map(r => [r.pos, pdfTxt(r.naam), ...(kasten ? [pdfTxt(r.kast)] : []), ...(r.rondes || []).map(fmt), `${r.gR}/${r.gN}`, `${r.kR}/${r.kN}`, fmt(r.pts)]),
       columnStyles: { 0: { halign: 'center', cellWidth: 10 } }, didParseCell: c => { if (c.section === 'body' && c.row.raw[0] === 1) c.cell.styles.fontStyle = 'bold'; } });
     pdfBewaar(doc, 'uitslag-' + w.naam);
-  } else if (weergave === 'stat') {
-    const st = alles._statistieken || {}, sch = st.schutters || {};
-    if (gekozen && sch[gekozen]) {
-      const k = sch[gekozen];
-      let y = pdfKop(doc, k.naam, `Statistieken · ${k.aantal} wedstrijden`);
-      doc.autoTable({ ...PDF_TABEL, startY: y, head: [['Gemiddeld', 'Vorm', 'Trend', '% raak', '% groot', '% klein']],
-        body: [[fmt(k.gem), `${fmt(k.vorm)} (laatste ${k.vormN})`, k.trend == null ? '-' : (k.trend > 0 ? '+' : '') + fmt(k.trend), k.pctT + '%', k.pctG + '%', k.pctK + '%']] });
-      y = doc.lastAutoTable.finalY + 6;
-      doc.setFontSize(10);
-      const regels = [];
-      if (k.seizoen) regels.push(`Seizoen ${k.seizoen.naam}: ${k.seizoen.pos}e plaats van ${k.seizoen.van}, ${fmt(k.seizoen.pts)} seizoenspunten${k.seizoen.winst ? `, ${k.seizoen.winst}x gewonnen` : ''}`);
-      if (k.beste) regels.push(`Beste wedstrijd: ${fmt(k.beste.pts)} punten op ${datum(k.beste.datum)} (${k.beste.naam})${k.reeks ? ` · langste reeks raak: ${k.reeks}` : ''}`);
-      if ((k.mijlpalen || []).length) regels.push('Badges: ' + k.mijlpalen.map(pdfTxt).join(' · '));
-      regels.forEach(r => { doc.text(pdfTxt(r), 14, y, { maxWidth: 182 }); y += 6; });
-      doc.autoTable({ ...PDF_TABEL, startY: y + 2, head: [['Datum', 'Wedstrijd', 'Plaats', 'Punten']],
-        body: (k.historie || []).slice().reverse().map(x => [datum(x.datum), pdfTxt(x.naam) + (x.off ? ' (officieel)' : '') + (x.open ? ' (bezig)' : ''), x.pos ? `${x.pos} / ${x.van}` : '-', fmt(x.pts)]) });
-      pdfBewaar(doc, 'statistieken-' + k.naam);
-    } else {
-      const rij = Object.values(sch).sort((a, b) => b.gem - a.gem || b.aantal - a.aantal);
-      rij.forEach((r, i) => { r.pos = i && r.gem === rij[i - 1].gem ? rij[i - 1].pos : i + 1; });
-      const y = pdfKop(doc, 'Statistieken', 'Alle schutters, gerangschikt op het gemiddelde per wedstrijd');
-      doc.autoTable({ ...PDF_TABEL, startY: y, head: [['#', 'Schutter', 'Gemiddeld', 'Vorm', '% raak', 'Wedstrijden', 'Seizoen']],
-        body: rij.map(r => [r.pos, pdfTxt(r.naam), fmt(r.gem), fmt(r.vorm), r.pctT + '%', r.aantal, r.seizoen ? r.seizoen.pos + 'e' : '-']) });
-      pdfBewaar(doc, 'statistieken-alle-schutters');
-    }
-  } else {
-    // kalender
-    const kal = alles._kalender || { items: [] };
-    const y = pdfKop(doc, 'Kalender', kal.seizoen ? 'Seizoen ' + kal.seizoen : '');
-    doc.autoTable({ ...PDF_TABEL, startY: y, head: [['Datum', 'Wedstrijd', 'Plaats', 'Status', 'Winnaar']],
-      body: (kal.items || []).map(x => [new Date(x.datum + 'T12:00:00').toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), pdfTxt(x.naam) + (x.off ? ' (officieel)' : ''), x.plaats || '', x.status === 'afgesloten' ? 'gespeeld' : x.status === 'bezig' ? 'nu bezig' : 'gepland', pdfTxt(x.winnaar || '')]) });
-    pdfBewaar(doc, 'kalender' + (kal.seizoen ? '-' + kal.seizoen : ''));
   }
 }
 const DB = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m/publiek';
@@ -173,8 +141,7 @@ const fmt = n => Number.isInteger(n) ? String(n) : Number(n).toFixed(1).replace(
 const datum = d => { const [y, m, dd] = String(d || '').split('-'); return y && m && dd ? `${dd}-${m}-${y}` : (d || ''); };
 const id = new URLSearchParams(location.search).get('w');
 const zoek = new URLSearchParams(location.search);
-let weergave = zoek.get('stat') ? 'stat' : 'kal';
-let gekozen = (zoek.get('s') || '').replace(/[^a-z0-9]/g, '');
+window.lijstGezien = !!zoek.get('lijst');
 let alles = {};
 let kastFilter = '';
 let data = null;
@@ -185,99 +152,21 @@ async function laadLijst(){
 }
 function toonLijst(a){
   alles = a || {};
-  if (weergave === 'stat') { toonStatistieken(); return; }
-  const lijst = Object.entries(alles).filter(([k, v]) => k[0] !== '_' && v && v.naam).map(([k, v]) => ({ k, ...v })).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
-  const kal = alles._kalender;
-  document.getElementById('titel').textContent = 'Kalender en uitslagen';
-  document.getElementById('schutterij').textContent = (kal && kal.schutterij) || (lijst[0] && lijst[0].schutterij) || 'Uitslagen';
-  document.getElementById('sub').textContent = kal && kal.seizoen ? 'Seizoen ' + kal.seizoen : '';
-  const vandaag = new Date().toISOString().slice(0, 10);
-  const items = kal ? (kal.items || []) : [];
-  const komend = items.filter(x => x.status !== 'afgesloten' && x.datum >= vandaag || x.status === 'bezig');
-  const gespeeld = items.filter(x => !komend.includes(x)).reverse();
-  const dag = d => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? '' : t.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' }); };
-  const item = x => {
-    const inhoud = `<span><b>${esc(x.naam)}</b>${x.off ? ' <span class="status eind">🏅 officieel</span>' : ''}<br><span class="zacht">${esc(dag(x.datum))} · ${esc(x.plaats || '')}</span></span>
-      <span style="text-align:right">${x.status === 'bezig' ? '<span class="status live">Nu bezig</span>' : x.status === 'afgesloten' ? '<span class="status eind">Gespeeld</span>' : '<span class="zacht">gepland</span>'}${x.winnaar ? `<br><span class="zacht">🏆 ${esc(x.winnaar)}</span>` : ''}${x.uitslag ? '<br><span class="zacht">uitslag ›</span>' : ''}</span>`;
-    return x.uitslag ? `<a class="wed" href="?w=${encodeURIComponent(x.uitslag)}">${inhoud}</a>` : `<div class="wed">${inhoud}</div>`;
-  };
-  // gedeelde uitslagen die niet in de kalender staan (bv. van vorige seizoenen)
-  const inKal = new Set(items.map(x => x.uitslag).filter(Boolean));
-  const ouder = lijst.filter(w => !inKal.has(w.k));
-  document.getElementById('inhoud').innerHTML = `${tabsHTML()}
-    ${kal ? `<div class="kaart"><h2 style="margin:0 0 4px;font-size:1.05rem">📅 Komende wedstrijden</h2>${komend.length ? komend.map(item).join('') : '<div class="zacht" style="padding:8px 4px">Er staan geen wedstrijden meer gepland.</div>'}</div>
-      ${gespeeld.length ? `<div class="kaart"><h2 style="margin:0 0 4px;font-size:1.05rem">✅ Gespeeld dit seizoen</h2>${gespeeld.map(item).join('')}</div>` : ''}` : ''}
-    ${ouder.length || !kal ? `<div class="kaart">${kal ? '<h2 style="margin:0 0 4px;font-size:1.05rem">Andere uitslagen</h2>' : ''}${ouder.length ? ouder.map(w => `
+  const grens = Date.now() - 24 * 3600 * 1000;
+  const lijst = Object.entries(alles).filter(([k, v]) => k[0] !== '_' && v && v.naam && (!v.afgesloten || (v.bijgewerkt || 0) > grens))
+    .map(([k, v]) => ({ k, ...v })).sort((a, b) => (a.afgesloten - b.afgesloten) || String(b.datum).localeCompare(String(a.datum)));
+  // precies één wedstrijd bezig: meteen openen
+  const bezig = lijst.filter(w => !w.afgesloten);
+  if (bezig.length === 1 && !window.lijstGezien) { location.replace('?w=' + encodeURIComponent(bezig[0].k)); return; }
+  document.getElementById('titel').textContent = 'Live wedstrijden';
+  document.getElementById('schutterij').textContent = (lijst[0] && lijst[0].schutterij) || '';
+  document.getElementById('sub').textContent = '';
+  document.getElementById('inhoud').innerHTML = `<div class="kaart">${lijst.length ? lijst.map(w => `
     <a class="wed" href="?w=${encodeURIComponent(w.k)}"><span><b>${esc(w.naam)}</b><br><span class="zacht">${esc(datum(w.datum))} · ${(w.rijen || []).length} schutters</span></span>
-    <span><span class="status ${w.afgesloten ? 'eind' : 'live'}">${w.afgesloten ? 'Einduitslag' : 'Tussenstand'}</span><br><span class="zacht">${w.rijen && w.rijen[0] ? '🏆 ' + esc(w.rijen[0].naam) : ''}</span></span></a>`).join('')
-    : 'Er zijn nog geen uitslagen gedeeld.'}</div>` : ''}
+    <span><span class="status ${w.afgesloten ? 'eind' : 'live'}">${w.afgesloten ? 'Einduitslag' : '● Nu live'}</span><br><span class="zacht">${w.rijen && w.rijen[0] ? (w.afgesloten ? '🏆 ' : '1e: ') + esc(w.rijen[0].naam) : ''}</span></span></a>`).join('')
+    : 'Er is nu geen wedstrijd bezig. Zodra er geschoten wordt, verschijnt ze hier vanzelf.'}</div>
     <div class="zacht" style="text-align:center"><span id="livebalk"></span></div>`;
   toonLive(liveAan);
-}
-function tabsHTML(){
-  return `<div class="knoppen"><button class="pdfknop" onclick="maakPdf()">📄 PDF</button></div><div class="tabs"><button class="${weergave === 'kal' ? 'aan' : ''}" onclick="kiesWeergave('kal')">📅 Kalender en uitslagen</button><button class="${weergave === 'stat' ? 'aan' : ''}" onclick="kiesWeergave('stat')">📊 Statistieken</button></div>`;
-}
-function adresBijwerken(){
-  const q = new URLSearchParams();
-  if (weergave === 'stat') { q.set('stat', '1'); if (gekozen) q.set('s', gekozen); }
-  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
-}
-function kiesWeergave(v){ weergave = v; adresBijwerken(); toonLijst(alles); window.scrollTo(0, 0); }
-function kiesSchutter(v){ gekozen = v; adresBijwerken(); toonStatistieken(); window.scrollTo(0, 0); }
-// statistieken: zonder filter het overzicht van alle schutters, met filter de kaart van één schutter
-function toonStatistieken(){
-  const st = alles._statistieken;
-  const sch = st && st.schutters ? st.schutters : {};
-  const keys = Object.keys(sch).sort((a, b) => String(sch[a].naam).localeCompare(String(sch[b].naam), 'nl'));
-  document.title = 'Statistieken';
-  document.getElementById('schutterij').textContent = (st && st.schutterij) || (alles._kalender && alles._kalender.schutterij) || '';
-  document.getElementById('titel').textContent = 'Statistieken';
-  document.getElementById('sub').textContent = keys.length ? `${keys.length} schutters · alle wedstrijden` : '';
-  const filter = `<div class="kaart filterbalk"><label>Schutter <select onchange="kiesSchutter(this.value)"><option value="">Alle schutters (overzicht)</option>${keys.map(k => `<option value="${k}" ${k === gekozen ? 'selected' : ''}>${esc(sch[k].naam)}</option>`).join('')}</select></label></div>`;
-  const voet = `<div class="zacht" style="text-align:center"><span id="livebalk"></span>${st && st.bijgewerkt ? ' · Bijgewerkt op ' + new Date(st.bijgewerkt).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</div>`;
-  let inhoud;
-  if (!keys.length) inhoud = '<div class="kaart">Er zijn nog geen statistieken.</div>';
-  else if (gekozen && sch[gekozen]) inhoud = schutterHTML(sch[gekozen]);
-  else {
-    const nr = v => fmt(v);
-    const rij = keys.map(k => ({ k, ...sch[k] })).sort((a, b) => b.gem - a.gem || b.aantal - a.aantal);
-    rij.forEach((r, i) => { r.pos = i && r.gem === rij[i - 1].gem ? rij[i - 1].pos : i + 1; });
-    inhoud = `<div class="kaart scroll"><table><thead><tr><th>#</th><th style="text-align:left">Schutter</th><th title="Gemiddelde punten per wedstrijd">Gem.</th><th class="det" title="Gemiddelde van de laatste 5 wedstrijden">Vorm</th><th>% raak</th><th class="det">Wedstr.</th><th class="det">Seizoen</th></tr></thead><tbody>
-      ${rij.map((r, i) => `<tr onclick="kiesSchutter('${r.k}')" style="cursor:pointer"><td>${r.pos}</td><td class="nm">${esc(r.naam)} <span class="zacht">›</span></td><td class="pt">${nr(r.gem)}</td><td class="det">${nr(r.vorm)}</td><td>${r.pctT}%</td><td class="det">${r.aantal}</td><td class="det">${r.seizoen ? r.seizoen.pos + 'e' : '–'}</td></tr>`).join('')}
-      </tbody></table></div><div class="zacht" style="text-align:center;margin-bottom:8px">Gerangschikt op het gemiddelde per wedstrijd. Tik op een naam of kies hierboven een schutter.</div>`;
-  }
-  document.getElementById('inhoud').innerHTML = tabsHTML() + filter + inhoud + voet;
-  toonLive(liveAan);
-}
-function schutterHTML(k){
-  const h = k.historie || [];
-  const nr = v => fmt(v);
-  const trend = k.trend === null || k.trend === undefined ? '–' : k.trend > 0 ? `▲ +${nr(k.trend)}` : k.trend < 0 ? `▼ ${nr(k.trend)}` : '= 0';
-  // kleine grafiek van de punten per wedstrijd
-  let grafiek = '';
-  const pts = h.map(x => x.pts);
-  if (pts.length >= 2) {
-    const B = 320, H = 90, mn = Math.min(...pts), mx = Math.max(...pts), sp = (mx - mn) || 1;
-    const xy = pts.map((v, i) => [6 + i * (B - 12) / (pts.length - 1), H - 8 - (v - mn) / sp * (H - 20)]);
-    grafiek = `<svg viewBox="0 0 ${B} ${H}" style="width:100%;height:auto;display:block"><polyline points="${xy.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--g)" stroke-width="2.5" stroke-linejoin="round"/>${xy.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === xy.length - 1 ? 4 : 2.5}" fill="var(--g)"/>`).join('')}<text x="4" y="10" font-size="9" fill="#888">${nr(mx)}</text><text x="4" y="${H - 1}" font-size="9" fill="#888">${nr(mn)}</text></svg>`;
-  }
-  return `
-    <div class="kaart"><div class="schutterkop">${esc(k.naam)} <span class="zacht" style="font-weight:400;font-size:.9rem">· ${k.aantal} wedstrijden</span></div><div class="cijfers">
-      <div><b>${nr(k.gem)}</b><span>gemiddeld per wedstrijd</span></div>
-      <div><b>${nr(k.vorm)}</b><span>vorm (laatste ${k.vormN})</span></div>
-      <div><b>${trend}</b><span>t.o.v. vorige wedstrijd</span></div>
-      <div><b>${k.pctT}%</b><span>raak in totaal</span></div>
-      <div><b>${k.pctG}%</b><span>raak grote buks</span></div>
-      <div><b>${k.pctK}%</b><span>raak kleine buks</span></div>
-    </div></div>
-    ${k.seizoen ? `<div class="kaart"><b>🏆 Seizoen ${esc(k.seizoen.naam)}:</b> ${k.seizoen.pos}e plaats van ${k.seizoen.van}, met ${nr(k.seizoen.pts)} seizoenspunten${k.seizoen.winst ? ` · ${k.seizoen.winst}× gewonnen` : ''}</div>` : ''}
-    ${(k.mijlpalen || []).length || k.beste ? `<div class="kaart"><div class="badges">${(k.mijlpalen || []).map(m => `<span>${esc(m)}</span>`).join('')}</div>
-      ${k.beste ? `<div class="zacht" style="margin-top:8px">Beste wedstrijd: <b>${nr(k.beste.pts)} punten</b> op ${esc(datum(k.beste.datum))} (${esc(k.beste.naam)})${k.reeks ? ` · langste reeks raak: ${k.reeks}` : ''}</div>` : ''}</div>` : ''}
-    ${grafiek ? `<div class="kaart"><div class="zacht" style="margin-bottom:4px">Punten per wedstrijd</div>${grafiek}</div>` : ''}
-    <div class="kaart scroll"><table><thead><tr><th style="text-align:left">Wedstrijd</th><th>Plaats</th><th>Punten</th></tr></thead><tbody>
-      ${h.slice().reverse().map(x => `<tr><td class="nm">${esc(x.naam)}${x.off ? ' 🏅' : ''}<div class="zacht" style="font-weight:400">${esc(datum(x.datum))}${x.open ? ' · bezig' : ''}</div></td><td>${x.pos ? x.pos + ' / ' + x.van : '–'}</td><td class="pt">${nr(x.pts)}</td></tr>`).join('') || '<tr><td colspan="3">Nog geen wedstrijden.</td></tr>'}
-    </tbody></table></div>
-    `;
 }
 let vorigePos = null, pijlen = {}, vorigePunten = '';
 function teken(){
@@ -314,7 +203,7 @@ function teken(){
     <div class="knoppen"><button class="pdfknop" onclick="maakPdf()">📄 PDF</button><button class="tvknop" onclick="wisselTv()">${tv ? '📋 Gewone weergave' : '📺 Scorebord'}</button></div>
     ${kasten.length ? `<div class="filters"><button class="${kastFilter ? '' : 'aan'}" onclick="zetKast('')">Alle</button>${kasten.map(k => `<button class="${kastFilter === k ? 'aan' : ''}" onclick="zetKast(this.textContent)">${esc(k)}</button>`).join('')}</div>` : ''}
     ${tv && beurtHtml ? `<div class="tvraster"><div>${beurtHtml}</div>${tabel}</div>` : `${beurtHtml}${rijen.length ? `<div class="kaart"><div class="pod">${pod}</div></div>` : ''}${tabel}`}
-    <div class="zacht" style="text-align:center"><span id="livebalk"></span> · Bijgewerkt om ${new Date(w.bijgewerkt || Date.now()).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · <a href="?">alle uitslagen</a></div>`;
+    <div class="zacht" style="text-align:center"><span id="livebalk"></span> · Bijgewerkt om ${new Date(w.bijgewerkt || Date.now()).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · <a href="?lijst=1">alle live wedstrijden</a></div>`;
   toonLive(liveAan);
 }
 // scorebordweergave: groot en donker (voor een tv of beamer); onthouden en volledig scherm
@@ -332,7 +221,7 @@ function zetKast(k){ kastFilter = k; teken(); }
 async function laadWed(){
   const r = await fetch(DB + '/' + encodeURIComponent(id) + '.json');
   data = await r.json();
-  if (!data) { document.getElementById('titel').textContent = 'Uitslag niet gevonden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Deze uitslag is niet (meer) gedeeld. <a href="?">Bekijk alle uitslagen</a>.</div>'; return; }
+  if (!data) { document.getElementById('titel').textContent = 'Uitslag niet gevonden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Deze wedstrijd is niet (meer) live te volgen. <a href="?lijst=1">Bekijk de live wedstrijden</a>.</div>'; return; }
   teken();
   // tussenstand: elke 30 seconden opnieuw ophalen
   if (!data.afgesloten && !liveAan) setTimeout(() => { if (!liveAan) laadWed().catch(() => {}); }, 30000);
@@ -354,7 +243,7 @@ function startLive(){
     if (id) {
       db.ref('rotem-7f3k9x2m/publiek/' + id).on('value', snap => {
         data = snap.val();
-        if (!data) { document.getElementById('titel').textContent = 'Uitslag niet gevonden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Deze uitslag is niet (meer) gedeeld. <a href="?">Bekijk alle uitslagen</a>.</div>'; return; }
+        if (!data) { document.getElementById('titel').textContent = 'Uitslag niet gevonden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Deze wedstrijd is niet (meer) live te volgen. <a href="?lijst=1">Bekijk de live wedstrijden</a>.</div>'; return; }
         teken();
       }, () => { laadWed().catch(() => {}); });
     } else {
