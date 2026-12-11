@@ -83,6 +83,8 @@ table.korps tr.uitgelicht td{background:#f4f8f2}
 /* letters en vakjes schalen mee met de hoogte van de rij, dus met het scherm */
 table.korps tbody tr .cel{height:calc(var(--rh,56px) * .8);font-size:max(1.1rem,calc(var(--rh,56px) * .42))}
 table.korps tbody tr td.naam button{font-size:max(.9rem,calc(var(--rh,56px) * .3))}
+table.korps tbody tr td.naam{font-family:system-ui,-apple-system,sans-serif;font-size:max(.95rem,calc(var(--rh,56px) * .28));padding-left:8px}
+table.korps tbody tr.uitgelicht td.naam{font-weight:700}
 table.korps tbody tr td.tot{font-size:max(.9rem,calc(var(--rh,56px) * .32))}
 .cel.x{color:var(--x)}
 .cel:disabled{opacity:1}
@@ -378,6 +380,7 @@ function renderKorpsIpad(w){
   document.getElementById('rondeBadge').textContent = '🏅 Officieel';
   const wrap = document.getElementById('tabelWrap');
   if (!pl) {
+    laatsteTabel = '';
     wrap.innerHTML = `<div class="geen">Er staat nog geen ploeg op ${esc(getMijnLocatie() || 'deze boom')}. De ploegen maak je op de pc (🎯 Live).</div>`;
     return;
   }
@@ -423,7 +426,7 @@ function renderKorpsIpad(w){
     }
     const ok = !!pl.naamOk[key];
     const vink = ok ? '✓' : (beurt && open ? `<button class="vinkje akt" onclick="korpsNaamI('${key}')" title="Naam gevraagd">✓?</button>` : '');
-    h += `<tr class="${beurt ? 'uitgelicht' : ''}"><td class="volg">${nr + 1}</td><td class="naam"><button>${esc(naamVan(key))}${String(pl.buksmeester) === String(key) ? ' <small style="color:var(--muted)">(buksmeester)</small>' : ''}</button></td><td class="volg">${vink}</td>${cellen}${fase === 'i' ? `<td class="tot">${tot}</td>` : ''}</tr>`;
+    h += `<tr data-key="${esc(key)}" class="${beurt ? 'uitgelicht' : ''}"><td class="volg">${nr + 1}</td><td class="naam"><button>${esc(naamVan(key))}${String(pl.buksmeester) === String(key) ? ' <small style="color:var(--muted)">(buksmeester)</small>' : ''}</button></td><td class="volg">${vink}</td>${cellen}${fase === 'i' ? `<td class="tot">${tot}</td>` : ''}</tr>`;
   });
   h += '</tbody></table></div>';
   h += `<div class="kp-acties">
@@ -433,8 +436,7 @@ function renderKorpsIpad(w){
     ${open && s.slot && naamOk ? '<button class="kp-groot" onclick="korpsSchotI()">🎯 Volgend schot</button>' : ''}
     ${open && s.slot && !naamOk ? `<button class="kp-groot" onclick="korpsNaamI('${s.slot.pid}')">✓ Naam gevraagd: ${esc(naamVan(s.slot.pid))}</button>` : ''}
   </div></div>`;
-  wrap.innerHTML = h;
-  passRijenAan();
+  zetTabel(h);
 }
 function korpsDoelI(){ const w = curW(); if (!isOfficieel(w)) return {}; w.korps = normKorps(w.korps); return { w, pl: korpsHuidig(w) }; }
 function korpsWijzigI(pl){ pl.t = Date.now(); korpsZicht = null; bewaar(); }
@@ -656,8 +658,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v98</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v98</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v99</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v99</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -814,7 +816,7 @@ async function fbStatus(velden){
   try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad-' + toestelId()), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...velden, boom: getMijnLocatie() || 'onbekend', naam: toestelNaam(), versie: APP_VERSIE, wachtrij: wachtrijAantal(), fouten: lokaalLees('schietkaart-fouten', '[]') }) }); } catch (e) {}
 }
 // versie van deze app (ophogen bij elke wijziging); wordt naar het beheerdashboard gestuurd
-const APP_VERSIE = 'v98';
+const APP_VERSIE = 'v99';
 function lokaalLees(k, std){ try { return JSON.parse(localStorage.getItem(k) || std); } catch (e) { return JSON.parse(std); } }
 function wachtrijAantal(){ return Number(localStorage.getItem('schietkaart-wachtrij') || 0); }
 function wachtrijZet(n){ try { localStorage.setItem('schietkaart-wachtrij', String(n)); } catch (e) {} }
@@ -1658,25 +1660,50 @@ function render(){
   } else if (!w.deelnemers.length) {
     html += '<div class="geen" style="padding:10px 4px">Nog geen schutters op deze wedstrijd. Kies er hieronder één.</div>';
   }
-  document.getElementById('tabelWrap').innerHTML = html;
-  passRijenAan();
+  zetTabel(html);
 }
 // Tik op een naam: kies een andere schutter voor die rij
 function openRijKeuze(key){ schutterRijKey = key; uitgelichtKey = key; openSchutterKeuze(); }
 
 // Verdeel de beschikbare hoogte over de schutters, zodat alles op het scherm past
+// De tabel alleen vervangen als er echt iets veranderd is, en de scrollpositie bewaren.
+// Zo springt een lange kaart niet steeds terug naar boven wanneer de iPad op de achtergrond gegevens ophaalt.
+let laatsteTabel = '', laatsteBeurtRij = null;
+function scrollVak(){ return document.querySelector('#tabelWrap .kp-tabwrap') || document.getElementById('tabelWrap'); }
+function zetTabel(html){
+  const wrap = document.getElementById('tabelWrap');
+  if (html === laatsteTabel && wrap.innerHTML) return;
+  const oud = scrollVak();
+  const top = oud ? oud.scrollTop : 0;
+  laatsteTabel = html;
+  wrap.innerHTML = html;
+  passRijenAan();
+  const nieuw = scrollVak();
+  if (nieuw) nieuw.scrollTop = top;
+  // nieuwe schutter aan de beurt (of een rij die je aanpast): die rij in beeld brengen
+  const rij = wrap.querySelector('tbody tr.uitgelicht');
+  const sleutel = rij ? rij.dataset.key : null;
+  if (rij && sleutel !== laatsteBeurtRij) {
+    const vak = nieuw.getBoundingClientRect(), r = rij.getBoundingClientRect();
+    if (r.top < vak.top || r.bottom > vak.bottom) nieuw.scrollTop += (r.top - vak.top) - Math.max(0, (vak.height - r.height) / 2);
+  }
+  laatsteBeurtRij = sleutel;
+}
 function passRijenAan(){
-  const wrap = document.querySelector('#tabelWrap .kp-tabwrap') || document.getElementById('tabelWrap');
+  const wrap = scrollVak();
   const tabel = wrap && wrap.querySelector('table');
   if (!tabel) return;
   const kop = tabel.querySelector('thead');
   const rijen = tabel.querySelectorAll('tbody tr');
   const beschikbaar = wrap.clientHeight - (kop ? kop.offsetHeight : 0) - 4;
-  // de uitgelichte rij krijgt ongeveer twee keer de hoogte van de andere rijen
-  const gewicht = r => r.classList.contains('uitgelicht') ? 2.2 : 1;
+  // de rij van de schutter die aan de beurt is (of die je aanpast) is altijd duidelijk groter,
+  // ook als er zoveel schutters zijn dat je moet scrollen
+  const gewicht = r => r.classList.contains('uitgelicht') ? 2.4 : 1;
   const totaal = Array.from(rijen).reduce((t, r) => t + gewicht(r), 0) || 1;
+  const basis = beschikbaar / totaal;
   rijen.forEach(r => {
-    const h = Math.max(40, Math.floor(beschikbaar * gewicht(r) / totaal));
+    const groot = r.classList.contains('uitgelicht');
+    const h = groot ? Math.min(Math.max(120, Math.floor(basis * 2.4)), Math.max(120, Math.floor(beschikbaar * 0.45))) : Math.max(44, Math.floor(basis));
     r.style.height = h + 'px';
     r.style.setProperty('--rh', h + 'px');
   });
