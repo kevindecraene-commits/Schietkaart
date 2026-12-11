@@ -5361,7 +5361,45 @@ function publiekeData(w){
   const { rijen, maxR } = uitslagRijen(w);
   return { naam: w.naam, datum: w.datum, schutterij: schut.naam || '', afgesloten: !!w.gevalideerd, bijgewerkt: Date.now(), rondes: maxR,
     kasten: actieveBomen(w).length >= 2 ? actieveBomen(w) : [],
-    rijen: rijen.map(r => ({ pos: r.pos, naam: r.naam, pts: r.pts, gR: r.gR, gN: r.gN, kR: r.kR, kN: r.kN, kast: r.kast, rondes: r.rondes })) };
+    rijen: rijen.map(r => ({ pos: r.pos, naam: r.naam, pts: r.pts, gR: r.gR, gN: r.gN, kR: r.kR, kN: r.kN, kast: r.kast, rondes: r.rondes })),
+    beurten: publiekeBeurten(w) };
+}
+// wie er nu schiet, voor het scorebord op de publieke pagina (per kast of boom bij meerdere)
+function publiekeBeurten(w){
+  if (w.gevalideerd) return [];
+  if (isOfficieel(w)) {
+    return normKorps(w.korps).ploegen.map(pl => ({ pl, s: korpsStand(w.korps, pl) })).filter(x => x.s.slot).map(({ pl, s }) => ({
+      kast: `Ploeg ${pl.naam}${pl.boom ? ' · ' + pl.boom : ''}`, naam: korpsNaam(s.slot.pid),
+      info: `${s.slot.f === 'i' ? 'Inschieten' : 'Kaveling'} ${s.slot.r} · bölke ${s.slot.nr * 3 + s.slot.b} van ${s.perRonde}`, slots: [] }));
+  }
+  const ps = wedPlayers(w);
+  const beurtVan = (p, loc) => {
+    if (!p) return null;
+    const e = getE(w, p.id), nr = e.round || w.round || 1;
+    const r = rondeVoor(w, nr, loc) || { groot: 0, klein: 0 };
+    const sh = e.shots.filter(x => x.round === nr);
+    const slots = [];
+    ['groot', 'klein'].forEach(size => {
+      const gedaan = sh.filter(x => x.size === size);
+      for (let i = 0; i < Math.max(r[size] || 0, gedaan.length); i++) slots.push({ g: size === 'groot' ? 'G' : 'K', w: gedaan[i] ? (gedaan[i].hit ? 'P' : 'X') : '' });
+    });
+    return { kast: loc || '', naam: p.name, info: `Ronde ${nr} · ${fmt(roundPts(e, nr))} punten deze ronde · totaal ${fmt(totalE(e))}`, slots };
+  };
+  const locs = actieveBomen(w);
+  if (locs.length >= 2) {
+    return locs.map(loc => {
+      const b = (window.bomBeurten || []).find(x => x.boom === loc && (!x.beurt.uid || x.beurt.uid === w.uid));
+      let p = b ? ps.find(x => x.name.trim().toLowerCase() === String(b.beurt.naam).trim().toLowerCase()) : null;
+      if (!p) p = ps.find(x => (w.indeling || {})[x.id] === loc && !getE(w, x.id).validated.includes(w.round || 1)) || null;
+      return beurtVan(p, loc);
+    }).filter(Boolean);
+  }
+  let p = schietPid ? ps.find(x => x.id === schietPid) : null;
+  if (p && getE(w, p.id).validated.includes(getE(w, p.id).round)) p = null;
+  if (!p) p = ps.find(x => !getE(w, x.id).validated.includes(w.round || 1)) || null;
+  const b = beurtVan(p, locs[0]);
+  if (b) b.kast = '';
+  return b ? [b] : [];
 }
 function publiekAdres(id){ return location.origin + location.pathname.replace(/[^/]*$/, '') + 'uitslag.html' + (id ? '?w=' + id : ''); }
 async function publiceerUitslag(w){
@@ -5866,8 +5904,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v197</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v197</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v198</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v198</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6144,7 +6182,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v197';
+const APP_VERSIE = 'v198';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
