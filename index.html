@@ -101,9 +101,16 @@ td.open{color:var(--muted)}
 .sb-table td:first-child{width:90px}
 .sb-table td.tot{font-size:2.2rem}
 .sb-fs{position:fixed;right:12px;bottom:12px;opacity:.55;padding:8px 12px}
+.sb-rand{position:fixed;right:178px;bottom:12px;opacity:.55;padding:8px 12px}
 .sb-theme{position:fixed;left:12px;bottom:12px;opacity:.55;padding:8px 12px}
 .sb-modus{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;opacity:.7;padding:8px 14px}
 body.sb header{display:none}
+/* zwarte rand: het hele scorebord wat kleiner, zodat niets buiten de rand van een tv valt (overscan) */
+/* het scorebord staat buiten .wrap: de lege .wrap verbergen en het scorebord zelf een binnenmarge geven */
+body.sb > .wrap{display:none}
+body.sb .sb-view.active{padding:clamp(10px,2.2vh,26px) clamp(16px,2.6vw,44px) clamp(48px,7vh,64px);box-sizing:border-box;min-height:100vh}
+html.sbrand{background:#000;overflow:hidden}
+html.sbrand body.sb{transform:scale(var(--sb-schaal,.92));transform-origin:50% 50%;height:100vh;overflow:hidden;border-radius:6px}
 body.sb .wrap{max-width:min(100%,1920px);padding:14px 22px 60px;box-sizing:border-box}
 body.sb .sb-kop{margin:0}
 body.sb .sb-logo{height:clamp(40px,8vh,84px)}
@@ -346,8 +353,8 @@ body.sb td.tot{color:var(--accent)}
 .sb-boom .sb-cel-rij small{font-size:clamp(.7rem,1.6vh,.9rem)}
 .sb-podium{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px;align-items:end}
 /* na elke ronde: plaats 1 links, daarna 2 en 3 van rechts erbij, tot de volgende ronde start */
-.sb-podium.carrousel{display:flex;justify-content:center;align-items:flex-end;gap:clamp(14px,3vw,40px);overflow:hidden;padding:clamp(8px,2vh,24px) 0}
-.sb-podium.carrousel .pod{visibility:hidden;flex:0 0 auto;width:clamp(240px,30vw,380px);padding:clamp(14px,3vh,28px) 16px}
+.sb-podium.carrousel{display:flex;justify-content:safe center;align-items:flex-end;gap:clamp(14px,3vw,40px);overflow:hidden;padding:clamp(8px,2vh,24px) 0}
+.sb-podium.carrousel .pod{visibility:hidden;flex:0 1 clamp(240px,30vw,380px);min-width:0;width:auto;padding:clamp(14px,3vh,28px) 16px}
 .sb-podium.carrousel .pod.actief{visibility:visible;animation:podRechts .8s ease both}
 .sb-podium.carrousel .pod .av-pod{width:clamp(80px,16vh,150px);height:clamp(80px,16vh,150px);font-size:clamp(1.4rem,4vh,2.6rem)}
 .sb-podium.carrousel .pod-label{font-size:clamp(1.2rem,3.6vh,2.2rem)}
@@ -1003,6 +1010,7 @@ body.sb td.tot{color:var(--accent)}
   <button class="ghost sb-theme" id="sbThemeBtn">🎨 Thema</button>
   <button class="ghost sb-modus" id="sbModusBtn"></button>
   <button class="ghost sb-fs" id="sbFs">⛶ Volledig scherm</button>
+  <button class="ghost sb-rand" id="sbRandBtn" title="Zwarte rand rond het scorebord, zodat niets buiten een tv-scherm valt">▢ Rand</button>
 </section>
 <div class="sb-flash" id="sbFlash" hidden></div>
 
@@ -5823,8 +5831,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v194</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v194</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v195</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v195</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6101,7 +6109,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v194';
+const APP_VERSIE = 'v195';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -6931,6 +6939,7 @@ function showView(){
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.dataset.view === name));
   document.body.classList.toggle('sb', name === 'scorebord');
+  if (typeof pasSbRandToe === 'function') pasSbRandToe();
   schaalPc();
   if (name === 'wedstrijden') { renderWedBeheer(); }
   else if (name === 'instellingen') renderInstellingen();
@@ -6947,6 +6956,20 @@ function showView(){
 function openScorebord(){
   const url = location.href.split('#')[0] + '#scorebord';
   window.open(url, 'winbuck-scorebord', 'width=1280,height=720');
+}
+const SB_RANDEN = [0, 2, 4, 6];
+function sbRand(){ const v = localStorage.getItem('winbuck-sbrand'); const r = Number(v); return v !== null && SB_RANDEN.includes(r) ? r : 4; }
+function pasSbRandToe(){
+  const r = document.body.classList.contains('sb') ? sbRand() : 0;
+  document.documentElement.classList.toggle('sbrand', r > 0);
+  document.documentElement.style.setProperty('--sb-schaal', String(1 - (2 * r) / 100));
+  const k = document.getElementById('sbRandBtn');
+  if (k) k.textContent = r ? `▢ Rand ${r}%` : '▢ Geen rand';
+}
+function volgendeSbRand(){
+  const r = SB_RANDEN[(SB_RANDEN.indexOf(sbRand()) + 1) % SB_RANDEN.length];
+  try { localStorage.setItem('winbuck-sbrand', String(r)); } catch (e) {}
+  pasSbRandToe();
 }
 function applyTheme(){
   sbModus = localStorage.getItem('winbuck-sbmodus') || 'ronde';
@@ -6998,16 +7021,21 @@ function fitScorebord(n){
   const box = document.getElementById('sbKlassement');
   const sec = document.getElementById('view-scorebord');
   if (!box || !sec || !sec.classList.contains('active')) return;
-  const top = box.getBoundingClientRect().top;
+  // met de zwarte rand is alles verkleind: rekenen in de echte (onverkleinde) maten
+  const schaal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb-schaal')) || 1;
+  const rand = document.documentElement.classList.contains('sbrand') ? schaal : 1;
+  const top = (box.getBoundingClientRect().top - window.innerHeight * (1 - rand) / 2) / rand;
   const avail = window.innerHeight - top - 70; // 70 px voor de knoppen onderaan
   if (avail < 60) return;
-  const rowH = avail / (Math.max(n, 1) + 1); // +1 voor de koprij
-  const fs = Math.max(11, Math.min(60, rowH * 0.42));
-  const pad = Math.max(1, Math.min(20, rowH * 0.16));
-  const av = Math.max(20, Math.min(140, rowH * 0.8));
-  sec.style.setProperty('--sb-fs', fs + 'px');
-  sec.style.setProperty('--sb-pad', pad + 'px');
-  sec.style.setProperty('--sb-av', av + 'px');
+  let rowH = avail / (Math.max(n, 1) + 2); // +2 voor de koprij en de rij "Maximaal"
+  const zet = () => {
+    sec.style.setProperty('--sb-fs', Math.max(11, Math.min(60, rowH * 0.42)) + 'px');
+    sec.style.setProperty('--sb-pad', Math.max(1, Math.min(20, rowH * 0.16)) + 'px');
+    sec.style.setProperty('--sb-av', Math.max(20, Math.min(140, rowH * 0.8)) + 'px');
+  };
+  zet();
+  // valt er toch nog iets onder het scherm, dan de rijen nog wat kleiner maken
+  for (let i = 0; i < 12 && sec.scrollHeight > window.innerHeight + 1 && rowH > 18; i++) { rowH *= 0.92; zet(); }
 }
 // de schoten van deze ronde als P of X, zoals op de iPad; het eerstvolgende schot is omlijnd
 function schietCellen(e, soort, n, nr = e.round){
@@ -7089,6 +7117,7 @@ function startPodCarrousel(){
   podTimer = setTimeout(volgende, 400);
 }
 function renderScorebord(){
+  pasSbRandToe();
   const w = curWed();
   const sbSel = document.getElementById('sbWedSelect');
   if (sbSel) sbSel.hidden = true;
@@ -7280,6 +7309,7 @@ function sbSync(){
 }
 document.getElementById('sbThemeBtn').addEventListener('click', () => { cycleTheme(); renderScorebord(); });
 document.getElementById('sbModusBtn').addEventListener('click', toggleModus);
+document.getElementById('sbRandBtn').addEventListener('click', volgendeSbRand);
 window.addEventListener('storage', () => { if (isSbWindow) sbSync(); });
 window.addEventListener('resize', () => { if (isSbWindow) renderScorebord(); });
 document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
