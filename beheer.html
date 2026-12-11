@@ -8,6 +8,15 @@
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
+.kb-achter{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:300;padding:16px}
+.kb-achter[hidden]{display:none}
+.kb-venster{background:#fff;width:min(1100px,96vw);height:min(760px,90vh);display:flex;flex-direction:column;border:1px solid #9aa;border-radius:8px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.kb-titel{display:flex;justify-content:space-between;align-items:center;background:#f3f3f3;border-bottom:1px solid #ddd;padding:6px 6px 6px 12px;font-size:.9rem}
+.kb-x{background:transparent;color:#333;border:0;font-size:1rem;padding:4px 10px;border-radius:4px;cursor:pointer}.kb-x:hover{background:#e81123;color:#fff}
+.kb-balk{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid #eee;align-items:center;flex-wrap:wrap}
+.kb-balk input{flex:1;min-width:180px}
+#kbTekst{flex:1;border:0;resize:none;padding:10px 12px;font-family:Consolas,"Cascadia Mono","Courier New",monospace;font-size:13px;line-height:1.45;color:#111;outline:none;white-space:pre;overflow:auto}
+.kb-status{display:flex;justify-content:space-between;background:#f3f3f3;border-top:1px solid #ddd;padding:3px 12px;font-size:.78rem;color:#555}
 :root{--groen:#2e5e3e;--blauw:#1f6fb2;--tekst:#222;--muted:#6b6b6b;--rand:#d9d4c7}
 *{box-sizing:border-box}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f1ea;color:var(--tekst);margin:0;padding:clamp(12px,2vw,24px)}
@@ -91,9 +100,12 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
 
   <section class="kaart breed" id="sec-activiteit">
     <h2>Activiteit</h2>
-    <p class="klein">Wie wat heeft gedaan: afsluiten, heropenen, validaties, koppelingen, wissen en back-ups. De laatste 100 acties.</p>
-    <input type="search" id="logZoek" placeholder="Zoek op naam, actie of wedstrijd…" oninput="filterLogboek()">
+    <p class="klein">Wie wat heeft gedaan: afsluiten, heropenen, validaties, koppelingen, wissen en back-ups. Hieronder de laatste 3; het volledige logboek open je als tekstbestand.</p>
     <div id="logboek"><span class="klein">Laden…</span></div>
+    <div class="acties" style="margin-top:8px">
+      <button onclick="openKladblok()">📄 Logboek openen</button>
+      <button class="ghost" onclick="downloadLogboek()">⬇ Downloaden (.txt)</button>
+    </div>
   </section>
 
   <section class="kaart breed" id="sec-fouten">
@@ -207,7 +219,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v20';
+const APP_VERSIE = 'v21';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -290,11 +302,56 @@ async function toonGebruikers(){
   } catch (e) { el.innerHTML = '<div class="fout">Laden mislukt: ' + escHtml(e.message) + '</div>'; }
 }
 
-// activiteit doorzoeken
-function filterLogboek(){
-  const q = (document.getElementById('logZoek').value || '').trim().toLowerCase();
-  document.querySelectorAll('#logboek .rij').forEach(r => { r.style.display = !q || r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+// activiteit: het volledige logboek als tekst, zoals in Kladblok
+let logRegels = [];
+function tijdTekst(t){
+  const d = new Date(t), n = x => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())} ${n(d.getHours())}:${n(d.getMinutes())}`;
 }
+async function laadLogboekVol(aantal){
+  const data = (await (await fetch(await url('logboek', `orderBy="$key"&limitToLast=${aantal}`))).json()) || {};
+  logRegels = Object.values(data).filter(x => x && x.tijd).sort((a, b) => b.tijd - a.tijd);
+  return logRegels;
+}
+function logTekst(q){
+  q = (q || '').trim().toLowerCase();
+  const breed = (t, n) => (t + ' '.repeat(n)).slice(0, n);
+  const lijst = logRegels.map(x => `${tijdTekst(x.tijd)}  ${breed(x.wie || '?', 14)}  ${breed(x.actie || '', 30)}  ${x.detail || ''}`.trimEnd())
+    .filter(r => !q || r.toLowerCase().includes(q));
+  return `Logboek schietkaart · ${lijst.length} regel(s)${q ? ` met "${q}"` : ''} · opgehaald ${tijdTekst(Date.now())}\n`
+    + '-'.repeat(100) + '\n'
+    + `${breed('Datum en uur', 16)}  ${breed('Wie', 14)}  ${breed('Actie', 30)}  Details\n`
+    + '-'.repeat(100) + '\n'
+    + (lijst.join('\n') || '(geen regels)');
+}
+async function openKladblok(){
+  document.getElementById('kladblok').hidden = false;
+  const ta = document.getElementById('kbTekst');
+  ta.value = 'Laden…';
+  try { await laadLogboekVol(Number(document.getElementById('kbAantal').value)); kbToon(); }
+  catch (e) { ta.value = 'Logboek laden mislukt: ' + e.message; }
+}
+function kbToon(){
+  const ta = document.getElementById('kbTekst');
+  ta.value = logTekst(document.getElementById('kbZoek').value);
+  ta.scrollTop = 0;
+  document.getElementById('kbStatus').textContent = `${logRegels.length} acties geladen`;
+}
+async function kbAantal(){ await openKladblok(); }
+function kbSluit(){ document.getElementById('kladblok').hidden = true; }
+async function downloadLogboek(){
+  try {
+    if (document.getElementById('kladblok').hidden || !logRegels.length) await laadLogboekVol(Number((document.getElementById('kbAantal') || {}).value || 1000));
+    const q = document.getElementById('kladblok').hidden ? '' : document.getElementById('kbZoek').value;
+    const blob = new Blob(['\ufeff' + logTekst(q).replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `logboek-schietkaart-${tijdTekst(Date.now()).replace(/[: ]/g, '-')}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (e) { alert('Downloaden mislukt: ' + e.message); }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('kladblok').hidden) kbSluit(); });
 
 // statusbalk bovenaan: samenvatting van de aandachtspunten
 function tekenLint(regels){
@@ -479,8 +536,9 @@ async function toonLogboek(){
   const el = document.getElementById('logboek');
   try {
     // alleen de laatste 40 acties ophalen (sleutels zijn chronologisch), zodat het niet elke 30 seconden het hele logboek laadt
-    const data = (await (await fetch(await url('logboek', 'orderBy="$key"&limitToLast=100'))).json()) || {};
-    const lijst = Object.values(data).filter(x => x && x.tijd).sort((a, b) => b.tijd - a.tijd).slice(0, 100);
+    // op de pagina alleen de laatste 3; het volledige logboek staat in het kladblok
+    const data = (await (await fetch(await url('logboek', 'orderBy="$key"&limitToLast=3'))).json()) || {};
+    const lijst = Object.values(data).filter(x => x && x.tijd).sort((a, b) => b.tijd - a.tijd).slice(0, 3);
     el.innerHTML = lijst.length
       ? lijst.map(x => `<div class="rij"><span>${leeftijd(x.tijd)} · <b>${escHtml(x.wie || '?')}</b> · ${escHtml(x.actie || '')}</span><span>${escHtml(x.detail || '')}</span></div>`).join('')
       : '<div class="klein">Nog geen activiteit.</div>';
@@ -619,5 +677,17 @@ setInterval(ververs, 30000);
 // werken zonder internet: de app bewaart een kopie van zichzelf (zie sw.js)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<div id="kladblok" class="kb-achter" hidden onclick="if(event.target===this)kbSluit()">
+  <div class="kb-venster" role="dialog" aria-label="Logboek">
+    <div class="kb-titel"><span>📄 logboek.txt – Kladblok</span><button class="kb-x" onclick="kbSluit()" title="Sluiten">✕</button></div>
+    <div class="kb-balk">
+      <input type="search" id="kbZoek" placeholder="Zoeken…" oninput="kbToon()">
+      <select id="kbAantal" onchange="kbAantal()"><option value="100">Laatste 100</option><option value="500" selected>Laatste 500</option><option value="2000">Laatste 2000</option></select>
+      <button class="ghost" onclick="downloadLogboek()">⬇ Opslaan als .txt</button>
+    </div>
+    <textarea id="kbTekst" readonly spellcheck="false" wrap="off"></textarea>
+    <div class="kb-status"><span id="kbStatus"></span><span>UTF-8 · Esc sluit</span></div>
+  </div>
+</div>
 </body>
 </html>
