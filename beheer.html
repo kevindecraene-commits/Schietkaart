@@ -121,8 +121,9 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
     <h3 style="margin:4px 0">☁ In de cloud</h3>
     <div id="cloudBeheer"><span class="klein">Laden…</span></div>
     <div class="klein">Download een back-up en laad hem op een andere pc via Instellingen › Back-up › Gegevens laden (.json), of zet hem daar rechtstreeks terug uit de cloud.</div>
-    <h3 style="margin:12px 0 4px">Google Drive</h3>
-    <div id="backup"><span class="klein">Laden…</span></div>
+    <button class="ghost" style="margin-top:10px" onclick="volledigeBackupBeheer()">💾 Volledige database downloaden</button>
+    <div class="klein">De hele database in één bestand, voor noodgevallen. Terugzetten: Firebase-console › Realtime Database › JSON importeren.</div>
+    <div id="backup" hidden></div>
   </section>
 
   <section class="kaart" id="sec-uitslagen">
@@ -206,7 +207,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v19';
+const APP_VERSIE = 'v20';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -316,7 +317,7 @@ const UITLEG_BEHEER = {
   'Foutenlogboek': 'De laatste fouten van de iPads en de pc, zoals een mislukte verbinding. Eén fout is meestal geen probleem; komen ze vaak terug, kijk dan naar de wifi.',
   'Toestellen': 'Per toestel: aan welke kast of boom het hangt, wanneer het laatst contact had, welke versie het draait en of er nog iets wacht om verstuurd te worden. Een rode versie betekent: open de pagina opnieuw op dat toestel.',
   'Grafieken': 'Hoelang geleden elk toestel synchroniseerde, hoe groot de gegevens zijn en hoeveel wedstrijden open of afgesloten zijn.',
-  'Back-ups': 'De back-ups in de cloud maakt de pc automatisch na elke wedstrijd en elke 6 uur. Download er af en toe één en bewaar die op een andere plek.',
+  'Back-ups': 'De back-ups in de cloud maakt de pc automatisch na elke wedstrijd en elke 6 uur. Download er af en toe één (⬇) en bewaar die op een andere plek, bv. een USB-stick.',
   'Publieke uitslagen': 'De uitslagen die iedereen zonder inloggen kan bekijken. Uit de lijst halen doe je in de pc-app met 🔗 Uitslag › Niet meer publiek.',
   'Gebruikers en rollen': 'Wie toegang heeft en met welke rol. Beheerder: alles. Wedstrijdleider: wedstrijden leiden. Boom: een iPad aan een kast. Kijker: alleen bekijken.',
   'Gegevens in de database': 'Telt hoeveel schutters, wedstrijden en gegevens er in de database staan. Dit haalt alles op en kost dus wat data.',
@@ -430,7 +431,6 @@ function toonWaarschuwingen(){
     const pcD = s.pc || {};
     if (window.laatsteCloud === 0) regels.push(['rood', 'Back-up in de cloud: er is er nog geen. Maak er een in de pc-app (Instellingen › Back-up).']);
     else if (window.laatsteCloud && (Date.now() - window.laatsteCloud) / 86400000 > 7) regels.push(['oranje', `Back-up in de cloud: de laatste is ${leeftijd(window.laatsteCloud)}`]);
-    if (pcD.backupStatus && pcD.backupStatus !== 'ok') regels.push(['oranje', 'Back-up naar Google Drive: status is niet in orde']);
     if (isOud(pcD.versie, 'pc')) regels.push(['oranje', `Pc draait ${escHtml(pcD.versie)}, de nieuwste is v${window.nieuwst.pc}: vernieuw de pagina op de pc (Ctrl + F5).`]);
     (window.ipadLijst || []).forEach(i => { if (isOud(i.data.versie, 'ipad')) regels.push(['oranje', `${escHtml(i.naam)} draait ${escHtml(i.data.versie)}, de nieuwste is v${window.nieuwst.ipad}: open de schietkaart opnieuw op die iPad.`]); });
   }

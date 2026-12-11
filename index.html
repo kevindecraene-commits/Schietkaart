@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
@@ -36,7 +35,7 @@ nav a.active{background:var(--accent);color:#fff}
 .card.enter{animation:fadeUp .35s ease both}
 h2{font-size:1.05rem;margin:0 0 10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input[type=text],input[type=number],input[type=date],select{padding:10px 12px;font-size:1rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);transition:border-color .2s}
+input[type=text],input[type=number],input[type=date],input[type=search],input[type=password],select{padding:10px 12px;font-size:1rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);transition:border-color .2s}
 input:focus,select:focus{outline:none;border-color:var(--accent)}
 input[type=text]{flex:1;min-width:160px}
 input[type=number]{width:100px;text-align:center}
@@ -538,7 +537,7 @@ body.sb td.tot{color:var(--accent)}
   <!-- INSTELLINGEN -->
   <section id="view-instellingen" class="view">
   <div class="subnav">
-    <button type="button" data-subnav="wedstrijden" onclick="showSub('wedstrijden')">Wedstrijden</button><button type="button" data-subnav="schutters" onclick="showSub('schutters')">Schutters</button><button type="button" data-subnav="schutterij" onclick="showSub('schutterij')">Schutterij & diploma's</button><button type="button" data-subnav="punten" onclick="showSub('punten')">Puntenwaarden</button><button type="button" data-subnav="backup" onclick="showSub('backup')">Back-up</button><button type="button" data-subnav="beveiliging" onclick="showSub('beveiliging')">Wachtwoord</button>
+    <button type="button" data-subnav="schutters" onclick="showSub('schutters')">👥 Schutters</button><button type="button" data-subnav="schutterij" onclick="showSub('schutterij')">🏛 Schutterij & diploma's</button><button type="button" data-subnav="punten" onclick="showSub('punten')">🔢 Puntenwaarden</button><button type="button" data-subnav="backup" onclick="showSub('backup')">💾 Back-up</button><button type="button" data-subnav="beveiliging" onclick="showSub('beveiliging')">🔐 Gebruikers</button>
   </div>
 
 
@@ -553,12 +552,12 @@ body.sb td.tot{color:var(--accent)}
         <button onclick="maakGebruiker()">Account aanmaken</button>
       </div>
     </div>
-    <div class="card" data-sub="beveiliging">
+    <div class="card" data-sub="oud" hidden>
       <h2>iPads koppelen aan een boom</h2>
       <div class="meta">Kies per iPad de boom of kast waar die staat. De iPad kan die keuze dan zelf niet meer wijzigen. Een iPad verschijnt hier nadat hij één keer gesynchroniseerd heeft. De code van de iPad staat in Koppelingen op die iPad.</div>
       <div id="ipadKoppelLijst" style="margin-top:8px"></div>
     </div>
-    <div class="card" data-sub="beveiliging">
+    <div class="card" data-sub="oud" hidden>
       <h2>Wachtwoord na validatie</h2>
       <div class="hint" id="wwInfo" style="margin-top:0"></div>
       <div class="row" style="margin-top:12px">
@@ -579,16 +578,8 @@ body.sb td.tot{color:var(--accent)}
       <div class="tablewrap" id="cloudLijst"><div class="meta">Klik op Lijst vernieuwen.</div></div>
     </div>
 
-    <div class="card" data-sub="backup">
-      <h2>Koppeling met de iPad</h2>
-      <div class="meta" id="syncPcStatus">Nog niet gesynchroniseerd.</div>
-      <div class="row" style="margin-top:8px">
-        <button id="syncPcNu">🔄 Nu synchroniseren</button>
-      </div>
-      <div class="meta" style="margin-top:6px">Schutters, wedstrijden en locaties gaan naar de iPad. Scores, rondes en validaties van de iPad komen hier binnen. Dit gebeurt automatisch zolang het programma open staat.</div>
-    </div>
 
-    <div class="card" data-sub="backup">
+    <div class="card" data-sub="oud" hidden>
       <h2>Automatische back-up naar Google Drive</h2>
       <div class="meta">Eenmalig instellen: zie de uitleg die je hebt gekregen. Vul hier de Client-ID in.</div>
       <input type="text" id="gClientId" class="zoek" placeholder="Client-ID (eindigt op .apps.googleusercontent.com)" style="margin-top:8px">
@@ -602,8 +593,8 @@ body.sb td.tot{color:var(--accent)}
     </div>
 
     <div class="card" data-sub="backup">
-      <h2>Back-up</h2>
-      <div class="hint" style="margin-top:0">Sla alle gegevens op in één bestand en laad dat op een andere pc. Maak na elke wedstrijd een back-up.</div>
+      <h2>📁 Back-up als bestand</h2>
+      <div class="hint" style="margin-top:0">Sla alle gegevens op in één bestand (bv. op een USB-stick), of laad een bestand dat je eerder opsloeg of downloadde op de beheerpagina.</div>
       <div class="row" style="margin-top:12px">
         <button id="backupExpBtn">💾 Gegevens opslaan (.json)</button>
         <label class="lbl-btn">📂 Gegevens laden (.json)<input type="file" accept=".json,application/json" hidden id="backupImpIn"></label>
@@ -611,18 +602,27 @@ body.sb td.tot{color:var(--accent)}
       <div class="hint" id="backupInfo"></div>
     </div>
 
+    <div class="card" data-sub="backup">
+      <h2>🔄 Synchronisatie met de iPads</h2>
+      <div class="meta" id="syncPcStatus">Nog niet gesynchroniseerd.</div>
+      <div class="row" style="margin-top:8px">
+        <button id="syncPcNu">🔄 Nu synchroniseren</button>
+      </div>
+      <div class="meta" style="margin-top:6px">Schutters, wedstrijden en locaties gaan naar de iPad. Scores, rondes en validaties van de iPad komen hier binnen. Dit gebeurt automatisch en live; deze knop heb je alleen nodig als er iets niet klopt. Dit gebeurt automatisch zolang het programma open staat.</div>
+    </div>
+
     <div class="card" data-sub="schutterij">
       <h2>Schutterij en diploma's</h2>
       <div class="field">
         <span>Naam op de diploma's</span>
-        <input type="text" id="schutNaam" placeholder="Officiële naam van de schutterij" style="max-width:340px">
+        <input type="text" id="schutNaam" placeholder="Officiële naam van de schutterij" style="flex:1;min-width:260px;max-width:520px">
       </div>
       <div class="hint">Deze naam staat op de diploma's en in de Excel-export.</div>
       <div style="padding:12px 0;border-bottom:1px solid var(--border)">
         <div style="font-weight:600;margin-bottom:6px">Logo</div>
         <img id="logoPrev" class="logo-prev" alt="" style="display:none">
         <div class="row">
-          <input type="file" id="logoIn" accept="image/*">
+          <label class="lbl-btn">📂 Ander logo kiezen<input type="file" id="logoIn" accept="image/*" hidden></label>
           <button class="ghost" id="logoDel">Logo verwijderen</button>
         </div>
         <div class="hint">Het logo van de schutterij staat er al in. Je kunt het vervangen door een ander bestand (liefst onder 500 KB).</div>
@@ -667,13 +667,14 @@ body.sb td.tot{color:var(--accent)}
     </div>
 
     <div class="card" data-sub="schutters">
-      <h2>Schutters (database)</h2>
-      <div class="hint" style="margin-top:0">Alle schutters die ooit hebben gespeeld. Per wedstrijd kies je wie meedoet via de knop Deelnemers.</div>
+      <h2>Schutters</h2>
+      <div class="hint" style="margin-top:0">Alle schutters van de schutterij. Per wedstrijd kies je wie meedoet via Wedstrijden › 👥 Deelnemers.</div>
       <div class="row">
         <input type="text" id="naam" placeholder="Naam van de schutter" autocomplete="off">
         <button id="addBtn">Toevoegen</button>
       </div>
-      <div id="spelerLijst" style="margin-top:14px"></div>
+      <input type="search" id="spelerZoek" placeholder="🔍 Zoek een schutter…" oninput="filterSpelers(this.value)" style="margin-top:12px;width:100%">
+      <div id="spelerLijst" style="margin-top:10px"></div>
     </div>
 
   </section>
@@ -2841,19 +2842,29 @@ async function exportWedstrijd(){
 }
 
 /* ---------- instellingen ---------- */
-let instSub = 'wedstrijden';
+let instSub = 'schutters';
+function filterSpelers(q){
+  const z = String(q || '').trim().toLowerCase();
+  const lijst = document.getElementById('spelerLijst');
+  if (!lijst) return;
+  [...lijst.children].forEach(r => { r.style.display = !z || r.textContent.toLowerCase().includes(z) ? '' : 'none'; });
+}
 function showSub(naam){
   instSub = naam;
   applySub();
+  if (naam === 'beveiliging' && typeof laadGebruikers === 'function') laadGebruikers();
+  if (naam === 'backup' && typeof toonCloudBackups === 'function') toonCloudBackups();
 }
 function applySub(){
   document.querySelectorAll('#view-instellingen [data-sub]').forEach(c => { c.hidden = c.dataset.sub !== instSub; });
   document.querySelectorAll('[data-subnav]').forEach(b => b.classList.toggle('active', b.dataset.subnav === instSub));
 }
+// beheerder: alles; wedstrijdleider: schutters en back-up
 function pasSubnavAan(){
-  const beperkt = mijnRol === 'wedstrijdleider';
-  document.querySelectorAll('[data-subnav]').forEach(b => { b.style.display = (beperkt && b.dataset.subnav !== 'wedstrijden') || b.dataset.subnav === 'beveiliging' ? 'none' : ''; });
-  if ((beperkt || instSub === 'beveiliging') && instSub !== 'wedstrijden') instSub = 'wedstrijden';
+  const mag = mijnRol === 'wedstrijdleider' ? ['schutters', 'backup'] : ['schutters', 'schutterij', 'punten', 'backup', 'beveiliging'];
+  document.querySelectorAll('[data-subnav]').forEach(b => { b.style.display = mag.includes(b.dataset.subnav) ? '' : 'none'; });
+  if (!mag.includes(instSub)) instSub = 'schutters';
+  if (instSub === 'beveiliging' && typeof laadGebruikers === 'function') laadGebruikers();
 }
 function renderInstellingen(){
   pasSubnavAan();
@@ -5117,8 +5128,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v189</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v189</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v190</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v190</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -5392,7 +5403,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v189';
+const APP_VERSIE = 'v190';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5896,6 +5907,8 @@ function gAutoBackup(){
   gBackupNu();
 }
 function gInit(){
+  // de Drive-koppeling is vervangen door de back-up in de cloud: oude instelling opruimen
+  try { localStorage.removeItem('winbuck-gclient'); } catch (e) {}
   const id = localStorage.getItem('winbuck-gclient');
   if (id) { const el = document.getElementById('gClientId'); if (el) el.value = id; }
   const laatst = Number(localStorage.getItem('winbuck-glaatst') || 0);
