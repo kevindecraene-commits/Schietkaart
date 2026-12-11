@@ -219,7 +219,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v21';
+const APP_VERSIE = 'v22';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -263,7 +263,8 @@ async function regelsControleren(toon){
     ['logboek', 'logboek/_regeltest', { tijd: Date.now(), wie: 'test', actie: 'regeltest' }],
     ['back-ups in de cloud', 'backups/_regeltest', { meta: { test: true } }],
     ['publieke uitslag', 'publiek/_regeltest', { test: true }],
-    ['verbruik', 'verbruik/_regeltest/beheer', 0]
+    ['verbruik', 'verbruik/_regeltest/beheer', 0],
+    ['nieuw wachtwoord (loginversie)', 'loginversie/_regeltest', 2]
   ];
   const res = {};
   for (const [naam, pad, waarde] of proeven) {
@@ -654,15 +655,41 @@ async function telGegevens(){
   } catch (e) { el.innerHTML = '<div class="fout">Tellen mislukt: ' + e.message + '</div>'; }
 }
 
+/* ---------- nieuw wachtwoord door de beheerder ----------
+   Firebase laat (zonder betaald abonnement) niet toe dat een beheerder het wachtwoord van iemand anders wijzigt.
+   Daarom maakt "Nieuw wachtwoord" een nieuw account onder dezelfde gebruikersnaam (intern naam.v2, naam.v3 …),
+   met dezelfde rol, en trekt het oude in. Welke versie geldt, staat versleuteld in loginversie/ (alleen een getal). */
+const LOGINVERSIE_URL = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m/loginversie/';
+function loginNaamNorm(invoer){ return String(invoer || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, ''); }
+async function loginSleutel(invoer){
+  const data = new TextEncoder().encode('schietkaart:' + loginNaamNorm(invoer));
+  const h = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+}
+async function loginVersie(invoer){
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000);
+    const r = await fetch(LOGINVERSIE_URL + (await loginSleutel(invoer)) + '.json', { signal: c.signal });
+    clearTimeout(t);
+    const v = r.ok ? await r.json() : null;
+    return Number(v) > 1 ? Number(v) : 1;
+  } catch (e) { return 1; }
+}
+async function loginAdresVol(invoer){
+  const t = String(invoer || '').trim();
+  if (t.includes('@')) return t;
+  const v = await loginVersie(t);
+  return loginNaamNorm(t) + (v > 1 ? '.v' + v : '') + '@schietkaart-rotem.app';
+}
 // gebruikersnaam wordt intern een adres; een echt e-mailadres blijft werken
 function loginAdres(invoer){
   const t = String(invoer || '').trim();
   if (t.includes('@')) return t;
   return t.toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@schietkaart-rotem.app';
 }
-function inloggen(){
+async function inloggen(){
   document.getElementById('loginFout').textContent = '';
-  auth.signInWithEmailAndPassword(loginAdres(document.getElementById('mail').value), document.getElementById('ww').value)
+  auth.signInWithEmailAndPassword(await loginAdresVol(document.getElementById('mail').value), document.getElementById('ww').value)
     .catch(() => { document.getElementById('loginFout').textContent = 'Inloggen mislukt.'; });
 }
 function uitloggen(){ auth.signOut(); }
