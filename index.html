@@ -911,7 +911,7 @@ body.sb td.tot{color:var(--accent)}
   </details>
 
   <div data-stab="schutter" class="card blok-stat" id="blokProfiel">
-    <div class="row" style="justify-content:space-between"><h2>Schutterskaart</h2><div class="row"><button class="ghost" onclick="deelSchutter()" title="Persoonlijke pagina voor op de gsm van de schutter">🔗 Persoonlijke link</button><button class="ghost" onclick="printBlok('blokProfiel')">📄 PDF</button></div></div>
+    <div class="row" style="justify-content:space-between"><h2>Schutterskaart</h2><button class="ghost" onclick="printBlok('blokProfiel')">📄 PDF</button></div>
     <div class="meta">Kies bovenaan één schutter voor de volledige kaart. Vorm en trend kijken naar alle wedstrijden, in volgorde van datum.</div>
     <div id="statProfiel"></div>
   </div>
@@ -1121,10 +1121,7 @@ async function wwOpslaan(){
 function wwWijzigen(){ if (!fbIngelogd()) { alert('Log eerst in.'); return; } korpsModal(wwWijzigHTML()); setTimeout(() => document.getElementById('wwOud').focus(), 50); }
 function wwSluit(){ korpsModalSluit(); }
 
-/* ---------- persoonlijke schutterspagina en kalender (publiek, zonder in te loggen) ---------- */
-// De schutterspagina staat onder kaarten/<code>: alleen wie de link heeft, kan ze openen (de lijst zelf is niet leesbaar).
-function nieuweCode(n){ const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = new Uint32Array(n || 14); crypto.getRandomValues(r); return Array.from(r, x => a[x % a.length]).join(''); }
-function schutterAdres(p){ return location.origin + location.pathname.replace(/[^/]*$/, '') + 'uitslag.html?s=' + p.kaartCode; }
+/* ---------- statistieken en kalender op de publieke uitslagpagina (zonder in te loggen) ---------- */
 function publiekeSchutter(p){
   const oud = window.rapportPreset;
   window.rapportPreset = { ...(oud || {}), soort: 'alle' }; // de persoonlijke pagina telt altijd alle wedstrijden
@@ -1150,47 +1147,13 @@ function publiekeSchutter(p){
     };
   } finally { window.rapportPreset = oud; }
 }
-async function publiceerSchutter(p){
-  if (!p.kaartCode) p.kaartCode = nieuweCode(14);
-  const r = await fetch(await fbUrl(SYNC_URL, 'kaarten/' + p.kaartCode), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(publiekeSchutter(p)) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  p.kaartPubliek = true;
-  return true;
-}
-async function deelSchutter(){
-  if (alleenLezen || !['beheerder', 'wedstrijdleider'].includes(mijnRol)) { alert('Alleen de beheerder of wedstrijdleider kan een persoonlijke link maken.'); return; }
-  const spelers = statSpelers();
-  if (spelers.length !== 1) { alert('Kies bovenaan één schutter.'); return; }
-  const p = players.find(x => x.id === spelers[0].id);
-  try { await publiceerSchutter(p); saveAll(); }
-  catch (e) { alert('De schutterspagina kon niet online worden gezet. Zijn de nieuwe databaseregels al gepubliceerd?\n\n' + e.message); return; }
-  logActie('Schutterspagina gedeeld', p.name);
-  const adres = schutterAdres(p);
-  let qrSvg = '';
-  try { await laadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); const q = qrcode(0, 'M'); q.addData(adres); q.make(); qrSvg = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) {}
-  document.getElementById('modalBox').innerHTML = `
-    <h2>Persoonlijke pagina: ${esc(p.name)}</h2>
-    <p>Met deze link ziet ${esc(p.name)} op zijn of haar gsm de eigen statistieken: gemiddelde, vorm, records, plaats in het seizoen en alle wedstrijden. Zonder in te loggen, zonder foto. Alleen wie de link heeft, kan de pagina openen.</p>
-    <div class="row"><input id="pubLink" value="${esc(adres)}" readonly style="flex:1" onclick="this.select()"><button onclick="navigator.clipboard.writeText(document.getElementById('pubLink').value).then(() => this.textContent = '✓ Gekopieerd')">Kopieer</button></div>
-    ${qrSvg ? `<div style="width:180px;margin:10px auto;background:#fff;padding:6px;border-radius:8px">${qrSvg}</div>` : ''}
-    <div class="meta">De pagina wordt vanzelf bijgewerkt na elke wedstrijd.</div>
-    <div class="actions">
-      <button class="ghost" onclick="stopSchutter(${p.id})">🚫 Niet meer delen</button>
-      <a class="ghost" href="https://wa.me/?text=${encodeURIComponent('Jouw schietstatistieken: ' + adres)}" target="_blank" rel="noopener" style="text-decoration:none;padding:8px 12px;border:1px solid #ccc;border-radius:8px">💬 WhatsApp</a>
-      <button onclick="closeModal()">Klaar</button>
-    </div>`;
-  const sv = document.querySelector('#modalBox svg'); if (sv) { sv.style.width = '100%'; sv.style.height = 'auto'; }
-  document.getElementById('modal').hidden = false;
-}
-async function stopSchutter(pid){
-  const p = players.find(x => x.id === pid);
-  if (!p || !p.kaartCode) { closeModal(); return; }
-  try { await fetch(await fbUrl(SYNC_URL, 'kaarten/' + p.kaartCode), { method: 'DELETE' }); } catch (e) {}
-  // een nieuwe code bij een volgende keer delen: de oude link werkt dan nooit meer
-  delete p.kaartCode; p.kaartPubliek = false;
-  saveAll();
-  logActie('Schutterspagina niet meer gedeeld', p.name);
-  closeModal();
+// alle schutters samen, voor het kopje Statistieken op de uitslagpagina (iedereen mag dit zien)
+function publiekeStatistieken(){
+  const lijst = players.map(p => ({ p, d: publiekeSchutter(p) })).filter(x => x.d.aantal > 0)
+    .sort((a, b) => a.p.name.localeCompare(b.p.name, 'nl'));
+  const schutters = {};
+  lijst.forEach(({ p, d }) => { delete d.schutterij; delete d.bijgewerkt; schutters['s' + p.id] = d; });
+  return { schutterij: schut.naam || '', schutters };
 }
 // kalender: geplande en gespeelde wedstrijden van dit en volgend seizoen, met een link naar gedeelde uitslagen
 function publiekeKalender(){
@@ -1206,34 +1169,29 @@ function publiekeKalender(){
     });
   return { schutterij: schut.naam || '', seizoen: nu, items };
 }
-// automatisch bijwerken (alleen als er iets veranderd is): kalender meteen, schutterspagina's hoogstens elke minuut
+// automatisch bijwerken (alleen als er iets veranderd is): kalender na 3 s, statistieken hoogstens elke minuut
 window.kalInhoud = window.kalInhoud || '';
-window.kaartInhoud = window.kaartInhoud || {};
-let kaartWacht = null, kalWacht = null;
+window.statInhoud = window.statInhoud || '';
+let statWacht = null, kalWacht = null;
+async function publiekZet(pad, inhoud){
+  const r = await fetch(await fbUrl(SYNC_URL, pad), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...inhoud, bijgewerkt: Date.now() }) });
+  return r.ok;
+}
 function kalenderEnKaartenBijwerken(){
   if (alleenLezen || !['beheerder', 'wedstrijdleider'].includes(mijnRol) || !fbIngelogd()) return;
   if (!kalWacht) kalWacht = setTimeout(async () => {
     kalWacht = null;
     const k = publiekeKalender(), inhoud = JSON.stringify(k);
     if (inhoud === window.kalInhoud) return;
-    try {
-      const r = await fetch(await fbUrl(SYNC_URL, 'publiek/_kalender'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...k, bijgewerkt: Date.now() }) });
-      if (r.ok) window.kalInhoud = inhoud;
-    } catch (e) {}
+    try { if (await publiekZet('publiek/_kalender', k)) window.kalInhoud = inhoud; } catch (e) {}
   }, 3000);
-  if (!kaartWacht && players.some(p => p.kaartPubliek && p.kaartCode)) kaartWacht = setTimeout(async () => {
-    kaartWacht = null;
-    for (const p of players.filter(x => x.kaartPubliek && x.kaartCode)) {
-      const d = publiekeSchutter(p), inhoud = JSON.stringify({ ...d, bijgewerkt: 0 });
-      if (inhoud === window.kaartInhoud[p.id]) continue;
-      try {
-        const r = await fetch(await fbUrl(SYNC_URL, 'kaarten/' + p.kaartCode), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
-        if (r.ok) window.kaartInhoud[p.id] = inhoud;
-      } catch (e) {}
-    }
-  }, 60000);
+  if (!statWacht) statWacht = setTimeout(async () => {
+    statWacht = null;
+    const st = publiekeStatistieken(), inhoud = JSON.stringify(st);
+    if (inhoud === window.statInhoud) return;
+    try { if (await publiekZet('publiek/_statistieken', st)) window.statInhoud = inhoud; } catch (e) {}
+  }, window.statInhoud ? 60000 : 5000);
 }
-
 /* ---------- officiële wedstrijd: korpskaart (ploegen van 6, inschieten en kaveling) ---------- */
 // Een officiële wedstrijd heeft w.soort = 'officieel' en w.korps = { inRondes, kavRondes, ploegen: [...] }.
 // Per ploeg staan de schoten in volgorde: ronde per ronde, schutter per schutter, telkens 3 bölkes.
@@ -6080,8 +6038,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v200</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v200</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v201</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v201</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6358,7 +6316,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v200';
+const APP_VERSIE = 'v201';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
