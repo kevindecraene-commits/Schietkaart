@@ -241,6 +241,37 @@ details.ms .ms-lijst{padding:8px 12px;border-top:1px solid var(--border,#ddd)}
 .typekeuze{display:flex;gap:8px}
 .typebtn{padding:12px 18px;min-height:48px;font-size:1.05rem;border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:12px;font-weight:700;cursor:pointer}
 .typebtn.actief{background:var(--accent);color:#fff}
+.typebtn:disabled{opacity:.35;cursor:not-allowed}
+.kp-label{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:999px;background:#f3ead0;color:#6b4e00;font-weight:700}
+.kp-tab{border-collapse:collapse;width:100%;font-size:.9rem}
+.kp-tab th,.kp-tab td{border:1px solid var(--border);text-align:center;padding:4px 2px;min-width:26px}
+.kp-tab th{font-size:.72rem;color:var(--muted);background:var(--bg)}
+.kp-tab td.kp-v{font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:1.1rem;height:34px}
+.kp-tab td.kp-p{color:var(--groot)}
+.kp-tab td.kp-x{color:var(--mis);background:#fbe4e1}
+.kp-tab td.kp-volg{outline:3px solid var(--accent);outline-offset:-3px;cursor:pointer;background:#eef4ef}
+.kp-tab .kp-dik{border-left:3px solid var(--text)}
+.kp-tab td.kp-tot{font-weight:700;color:var(--accent)}
+.kp-tab tr.kp-beurt td{background:#f4f8f2}
+.kp-stand{margin:8px 0;padding:8px 12px;border-radius:10px;background:var(--bg);font-weight:600}
+.kp-stand.ok{background:#eaf5e4;color:#27500a}.kp-stand.nok{background:#fbe4e1;color:#791f1f}
+.kp-onder{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.kp-vak{flex:1;min-width:200px;border:1px solid var(--border);border-radius:10px;padding:10px}
+.kp-vak input[type=text],.kp-vak select{width:100%}
+.kp-ctrl{width:36px;height:38px;flex:0 0 auto;padding:0;font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:1.2rem;background:var(--surface);color:var(--muted);border:1px solid var(--border)}
+.kp-ctrl.kp-p{color:var(--groot);border-color:var(--groot)}.kp-ctrl.kp-x{color:var(--mis);border-color:var(--mis)}
+.kp-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:14px}
+.kp-box{background:var(--surface);color:var(--text);border-radius:16px;padding:18px;width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.kp-box h2{margin:0 0 6px;color:var(--accent)}
+.kp-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.kp-form label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:3px}
+.kp-px{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+.kp-px button{min-height:110px;font-size:2.8rem;font-weight:700;border-radius:16px;font-family:Georgia,serif;font-style:italic}
+.kp-px button small{display:block;font-size:.95rem;font-weight:400;font-style:normal;font-family:system-ui,sans-serif}
+.kp-knopP{background:var(--groot)}.kp-knopX{background:var(--mis)}
+.kp-naam{width:100%;padding:14px;font-size:1.1rem}
+.kp-redenen{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.kp-redenen button{text-align:left;padding:12px}
+.kp-nadruk{border:2px solid var(--mis)!important;color:var(--mis)!important;font-weight:700}
 .wed-toevoegen{padding:14px 26px;font-size:1.15rem;min-height:52px;font-weight:700}
 .wed-tabel{width:100%;border-collapse:collapse;margin-top:8px}
 .wed-tabel th,.wed-tabel td{border-bottom:1px solid #e3ded0;padding:8px 10px;text-align:left}
@@ -450,6 +481,7 @@ body.sb td.tot{color:var(--accent)}
     </div>
 
 <div id="schutters"></div>
+<div id="korpsPaneel" hidden></div>
 
 
     <div class="card" hidden>
@@ -504,6 +536,14 @@ body.sb td.tot{color:var(--accent)}
         <label class="veld">Datum
           <input type="date" id="wedDatumIn">
         </label>
+        <div class="veld" style="flex:1 1 100%">Soort wedstrijd
+          <div class="typekeuze">
+            <button type="button" class="typebtn actief" id="soortClub" onclick="kiesWedSoort('club')">👥 Binnen de club</button>
+            <button type="button" class="typebtn" id="soortOff" onclick="kiesWedSoort('officieel')">🏅 Officiële wedstrijd</button>
+          </div>
+          <input type="hidden" id="wedSoortIn" value="club">
+          <div class="meta" id="soortUitleg" hidden style="margin-top:6px;max-width:420px">Officieel: korpskaart met ploegen van 6 schutters, 3 bölkes per schutter per ronde, inschieten en kaveling. Altijd buiten op de bomen.</div>
+        </div>
         <div class="veld">Plaats
           <div class="typekeuze">
             <button type="button" class="typebtn actief" id="typeKast" onclick="kiesWedType('Kast')">🏠 Kast</button>
@@ -708,6 +748,9 @@ body.sb td.tot{color:var(--accent)}
       <label class="meta" id="fPeriode">Periode
         <select id="statFilter" style="margin-left:6px;min-width:220px"></select>
       </label>
+      <label class="meta" id="fSoort">Soort
+        <select id="statSoort" style="margin-left:6px;min-width:180px"><option value="alle">Alle wedstrijden</option><option value="club">Binnen de club</option><option value="officieel">Officiële wedstrijden</option></select>
+      </label>
       <label class="meta" id="fSchutter">Schutter
         <select id="statSpeler" style="margin-left:6px;min-width:200px"></select>
       </label>
@@ -719,6 +762,7 @@ body.sb td.tot{color:var(--accent)}
     <select id="pdfSpeler" hidden></select>
   </div>
 
+  <div class="card" id="blokKorps" data-stab="overzicht" hidden></div>
   <div class="card" id="blokRapport" data-stab="rapport">
     <h2>Rapport maken</h2>
     <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
@@ -792,6 +836,7 @@ body.sb td.tot{color:var(--accent)}
       <div class="meta" style="min-width:200px">Soort kaart
         <div id="kpSoortTekst" style="font-weight:700;font-size:1.05rem;color:var(--accent);padding:8px 0"></div>
       </div>
+      <button id="kpOfficieel" hidden onclick="korpsAfdrukken(kpW().id)">🖨 Officiële korpskaarten (alle ploegen)</button>
       <label class="meta" id="kpRondeWrap">Ronde
         <select id="kpRonde" style="min-width:120px"></select>
       </label>
@@ -986,6 +1031,583 @@ body.sb td.tot{color:var(--accent)}
 </div>
 
 <script>
+/* ---------- officiële wedstrijd: korpskaart (ploegen van 6, inschieten en kaveling) ---------- */
+// Een officiële wedstrijd heeft w.soort = 'officieel' en w.korps = { inRondes, kavRondes, ploegen: [...] }.
+// Per ploeg staan de schoten in volgorde: ronde per ronde, schutter per schutter, telkens 3 bölkes.
+// De schoten worden ook als gewone schoten (groot) bij de schutters gezet, zodat de statistieken meetellen.
+const KORPS_REDENEN = [
+  ['mis', 'Gewoon gemist'], ['lat', 'Stukje nog op de lat'], ['volgorde', 'Verkeerde volgorde'],
+  ['minuut', 'Niet gevallen na 1 minuut'], ['schade', 'Lat of hark beschadigd'], ['ontgrendeld', 'Gevallen na ontgrendelen']
+];
+const KORPS_VELDEN = ['schoten', 'naamOk', 'controle', 'controleDoor', 'controleGemeld', 'opmerking', 'optekenaar', 'getekend'];
+function isOfficieel(w){ return !!w && w.soort === 'officieel'; }
+function korpsMag(){ return !alleenLezen && ['beheerder', 'wedstrijdleider'].includes(mijnRol); }
+function korpsStd(){ return { inRondes: 3, kavRondes: 4, ploegen: [] }; }
+function lijstK(x){ return Array.isArray(x) ? x : (x && typeof x === 'object' ? Object.keys(x).sort((a, b) => a - b).map(k => x[k]) : []); }
+function normKorps(k){
+  k = k || korpsStd();
+  k.inRondes = Number(k.inRondes) || 3;
+  k.kavRondes = Number(k.kavRondes) || 4;
+  k.ploegen = lijstK(k.ploegen).filter(Boolean).map(pl => {
+    pl.schutters = lijstK(pl.schutters).map(x => (x === null || x === undefined) ? '' : x);
+    while (pl.schutters.length < 6) pl.schutters.push('');
+    pl.schoten = lijstK(pl.schoten).filter(Boolean);
+    pl.controle = lijstK(pl.controle).map(x => x || '');
+    while (pl.controle.length < 5) pl.controle.push('');
+    pl.naamOk = pl.naamOk && typeof pl.naamOk === 'object' ? pl.naamOk : {};
+    return pl;
+  });
+  return k;
+}
+function ploegSchutters(pl){ return (pl.schutters || []).filter(x => x !== '' && x !== null && x !== undefined); }
+function korpsSlots(k, pl){
+  const s = ploegSchutters(pl), uit = [];
+  for (let r = 1; r <= k.inRondes; r++) s.forEach((pid, i) => { for (let b = 1; b <= 3; b++) uit.push({ f: 'i', r, pid, nr: i, b }); });
+  for (let r = 1; r <= k.kavRondes; r++) s.forEach((pid, i) => { for (let b = 1; b <= 3; b++) uit.push({ f: 'k', r, pid, nr: i, b }); });
+  return uit;
+}
+// de stand van een ploeg: hoeveel raak bij het inschieten, geplaatst of niet, eerste X bij de kaveling, wie is aan de beurt
+function korpsStand(k, pl){
+  const slots = korpsSlots(k, pl), sch = pl.schoten || [];
+  const perRonde = ploegSchutters(pl).length * 3;
+  const nIn = k.inRondes * perRonde;
+  const inSch = sch.slice(0, nIn);
+  const inRaak = inSch.filter(x => x.w === 'P').length;
+  const inKlaar = nIn > 0 && inSch.length >= nIn;
+  const geplaatst = inKlaar && inRaak === nIn;
+  const kav = sch.slice(nIn);
+  const eersteX = kav.findIndex(x => x.w === 'X');
+  const kavRaak = eersteX >= 0 ? eersteX : kav.length;
+  const opRondes = geplaatst && eersteX < 0 && sch.length >= slots.length;
+  const klaar = !perRonde || (inKlaar && !geplaatst) || eersteX >= 0 || sch.length >= slots.length || !!pl.getekend;
+  const volgende = klaar ? -1 : sch.length;
+  return { slots, nIn, perRonde, inRaak, inKlaar, geplaatst, eersteX, kavRaak, opRondes, klaar, volgende, slot: volgende >= 0 ? slots[volgende] : null,
+    xRonde: eersteX >= 0 ? Math.floor(eersteX / perRonde) + 1 : 0, xBolke: eersteX >= 0 ? eersteX % perRonde + 1 : 0 };
+}
+function korpsStandTekst(k, pl){
+  const s = korpsStand(k, pl);
+  if (!s.perRonde) return 'Nog geen schutters in deze ploeg';
+  const deelIn = `Inschieten ${s.inRaak}/${s.nIn}`;
+  if (!s.inKlaar) return deelIn;
+  if (!s.geplaatst) return deelIn + ' · niet geplaatst voor de kaveling';
+  if (s.eersteX >= 0) return deelIn + ` · kaveling: eerste X in kaveling ${s.xRonde}, bölke ${s.xBolke} van ${s.perRonde}`;
+  if (s.opRondes) return deelIn + ` · kaveling: alle ${k.kavRondes} kavelrondes zonder X (extra kavelronde nodig)`;
+  return deelIn + ` · geplaatst · kaveling: ${s.kavRaak} punten op rij`;
+}
+// ploegen rangschikken: eerst geplaatst, dan het meeste punten op rij bij de kaveling, dan het meeste raak bij het inschieten
+function korpsRangschik(k){
+  return k.ploegen.map(pl => ({ pl, s: korpsStand(k, pl) }))
+    .sort((a, b) => (b.s.geplaatst - a.s.geplaatst) || (b.s.kavRaak - a.s.kavRaak) || (b.s.inRaak - a.s.inRaak) || String(a.pl.naam).localeCompare(String(b.pl.naam)));
+}
+// de schoten van de korpskaart als gewone schoten bij de schutters zetten (voor statistiek, scorebord en uitslag)
+function korpsSpiegel(w){
+  if (!isOfficieel(w)) return;
+  const k = w.korps = normKorps(w.korps);
+  const entries = {}, deel = [];
+  k.ploegen.forEach(pl => {
+    const st = korpsStand(k, pl);
+    (pl.schoten || []).forEach((x, i) => {
+      const s = st.slots[i]; if (!s) return;
+      const pid = Number(s.pid);
+      const e = entries[pid] || (entries[pid] = { round: 1, validated: [], shots: [] });
+      const ronde = s.f === 'i' ? s.r : k.inRondes + s.r;
+      e.shots.push({ size: 'groot', hit: x.w === 'P', round: ronde });
+      e.round = Math.max(e.round, ronde);
+    });
+    ploegSchutters(pl).forEach(pid => { pid = Number(pid); if (!deel.includes(pid)) deel.push(pid); });
+  });
+  Object.values(entries).forEach(e => {
+    const per = {};
+    e.shots.forEach(s => { per[s.round] = (per[s.round] || 0) + 1; });
+    e.validated = Object.keys(per).filter(r => per[r] >= 3).map(Number);
+  });
+  w.entries = entries;
+  w.deelnemers = deel;
+  w.locatie = 'Buiten';
+  w.round = Math.max(1, ...Object.values(entries).map(e => e.round));
+  w.rondes = {};
+  for (let r = 1; r <= w.round; r++) w.rondes[r] = { groot: 3, klein: 0 };
+}
+// voor de iPads: schutters als 'pc-12'; terug van de iPads: weer als getal
+function korpsSleutels(k, f){
+  return { ...k, ploegen: (k.ploegen || []).map(pl => ({ ...pl,
+    schutters: (pl.schutters || []).map(x => (x === '' || x == null) ? '' : f(x)),
+    buksmeester: pl.buksmeester ? f(pl.buksmeester) : '',
+    controleDoor: pl.controleDoor ? f(pl.controleDoor) : '',
+    naamOk: Object.fromEntries(Object.entries(pl.naamOk || {}).map(([a, b]) => [f(a), b])) })) };
+}
+function korpsNaarIpad(k){ return korpsSleutels(normKorps(k), id => 'pc-' + id); }
+function korpsVanIpad(k){ return korpsSleutels(normKorps(k), key => Number(String(key).replace(/^pc-/, ''))); }
+// wat de iPads hebben ingevuld: per ploeg wint de nieuwste versie (de samenstelling van de ploeg blijft van de pc)
+function korpsVanIpads(devs){
+  let veranderd = false;
+  devs.forEach(d => arr(d.wedstrijden).forEach(iw => {
+    if (!iw || !iw.korps || !iw.uid) return;
+    const w = wedstrijden.find(x => x.uid === iw.uid);
+    if (!isOfficieel(w) || w.gevalideerd) return;
+    w.korps = normKorps(w.korps);
+    korpsVanIpad(iw.korps).ploegen.forEach(ip => {
+      const pl = w.korps.ploegen.find(x => x.id === ip.id);
+      if (!pl || !((ip.t || 0) > (pl.t || 0))) return;
+      KORPS_VELDEN.forEach(v => { pl[v] = ip[v]; });
+      pl.t = ip.t;
+      veranderd = true;
+    });
+    if (veranderd) korpsSpiegel(w);
+  }));
+  return veranderd;
+}
+function korpsNaam(pid){ const p = players.find(x => x.id === Number(pid)); return p ? p.name : '(onbekend)'; }
+function korpsW(wid){ const w = wedstrijden.find(x => x.id === wid); if (w) w.korps = normKorps(w.korps); return w; }
+function korpsPl(w, plId){ return w && w.korps ? w.korps.ploegen.find(x => x.id === plId) : null; }
+function korpsBewaar(w, pl){
+  if (pl) pl.t = Date.now();
+  korpsSpiegel(w);
+  saveAll();
+  renderPunten();
+}
+
+/* wedstrijden-tabblad: soort kiezen */
+function kiesWedSoort(s){
+  document.getElementById('wedSoortIn').value = s;
+  document.getElementById('soortClub').classList.toggle('actief', s === 'club');
+  document.getElementById('soortOff').classList.toggle('actief', s === 'officieel');
+  document.getElementById('soortUitleg').hidden = s !== 'officieel';
+  document.getElementById('typeKast').disabled = s === 'officieel';
+  if (s === 'officieel') kiesWedType('Buiten');
+}
+
+/* live-tabblad: de korpskaarten van een officiële wedstrijd */
+function korpsPcToon(){
+  const w = curWed();
+  const off = isOfficieel(w);
+  const paneel = document.getElementById('korpsPaneel');
+  if (!paneel) return;
+  document.getElementById('schutters').hidden = off;
+  const kc = document.getElementById('klassement').closest('.card');
+  if (kc) kc.hidden = off;
+  ['rondeInstBtn', 'nieuweRondeBtn'].forEach(id => { document.getElementById(id).hidden = off; });
+  if (off) document.getElementById('rondeKeuze').hidden = true;
+  paneel.hidden = !off;
+  if (!off) { paneel.innerHTML = ''; return; }
+  w.korps = normKorps(w.korps);
+  const k = w.korps;
+  document.getElementById('ptsInfo').textContent = 'Officiële wedstrijd · korpskaart · P = punt, X = misser';
+  const meta = document.getElementById('wedMeta');
+  meta.textContent = `🏅 Officiële wedstrijd · ${datumNL(w.datum)} · ${k.ploegen.length} ploeg(en)` + (w.gevalideerd ? ' · afgesloten' : '');
+  const mag = korpsMag() && !w.gevalideerd;
+  const gestart = k.ploegen.some(pl => (pl.schoten || []).length);
+  const rang = korpsRangschik(k);
+  let h = `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">🏅 Korpskaarten</h2>
+      <div class="row">
+        ${mag ? `<button onclick="korpsPloegNieuw(${w.id})">+ Ploeg toevoegen</button>` : ''}
+        <button class="ghost" onclick="korpsAfdrukken(${w.id})" ${k.ploegen.length ? '' : 'disabled'}>🖨 Alle korpskaarten</button>
+      </div>
+    </div>
+    <div class="meta" style="margin:6px 0 10px">Ploegen van 6 schutters. Elke schutter schiet 3 bölkes per ronde, van buiten naar binnen en van boven naar beneden. Na ${k.inRondes} rondes inschieten is een ploeg met ${k.inRondes * 18}/${k.inRondes * 18} geplaatst voor de kaveling; die loopt tot de eerste X.</div>
+    <div class="row" style="gap:14px">
+      <label class="meta">Rondes inschieten <select ${mag && !gestart ? '' : 'disabled'} onchange="korpsRondes(${w.id},'inRondes',this.value)">${[1, 2, 3, 4, 5].map(n => `<option ${n === k.inRondes ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="meta">Kavelrondes <b>${k.kavRondes}</b> ${mag ? `<button class="ghost" onclick="korpsRondes(${w.id},'kavRondes',${k.kavRondes + 1})">+ extra kavelronde</button>` : ''}</label>
+    </div>`;
+  if (rang.length) {
+    h += `<h3 style="margin:14px 0 6px">Stand van de ploegen</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Ploeg</th><th>Boom</th><th>Inschieten</th><th>Kaveling</th><th>Kaart</th></tr></thead><tbody>`
+      + rang.map((r, i) => `<tr class="${i === 0 && r.s.geplaatst ? 'rank1' : ''}"><td>${i + 1}</td><td>${esc(r.pl.naam)}</td><td>${esc(r.pl.boom || '–')} ${r.pl.kant ? '· ' + esc(r.pl.kant) : ''}</td>
+        <td>${r.s.inRaak}/${r.s.nIn}${r.s.inKlaar ? (r.s.geplaatst ? ' ✓' : ' ✕') : ''}</td>
+        <td>${!r.s.geplaatst ? '–' : r.s.eersteX >= 0 ? `${r.s.kavRaak} op rij · X in kaveling ${r.s.xRonde}, bölke ${r.s.xBolke}` : `${r.s.kavRaak} op rij`}</td>
+        <td>${r.pl.getekend ? '✍ afgetekend' : r.s.klaar ? 'klaar' : 'bezig'}${r.pl.secretariaat && r.pl.secretariaat.t ? ' · binnen' : ''}</td></tr>`).join('')
+      + '</tbody></table></div>';
+  } else h += '<div class="empty" style="margin-top:10px">Nog geen ploegen. Voeg een ploeg toe en kies de 6 schutters.</div>';
+  h += '</div>';
+  k.ploegen.forEach(pl => { h += korpsPloegKaart(w, pl, mag); });
+  paneel.innerHTML = h;
+}
+function korpsPloegKaart(w, pl, mag){
+  const k = w.korps, s = korpsStand(k, pl);
+  const sch = pl.schoten || [];
+  const open = mag && !pl.getekend;
+  const schutters = ploegSchutters(pl);
+  const kol = (f, r) => [1, 2, 3].map(b => ({ f, r, b }));
+  const kolommen = [];
+  for (let r = 1; r <= k.inRondes; r++) kolommen.push(...kol('i', r));
+  for (let r = 1; r <= k.kavRondes; r++) kolommen.push(...kol('k', r));
+  // index van elk vakje in de lijst met schoten
+  const idx = (c, nr) => (c.f === 'i' ? 0 : s.nIn) + (c.r - 1) * s.perRonde + nr * 3 + (c.b - 1);
+  let kop1 = '<th rowspan="2">Nr</th><th rowspan="2" style="text-align:left">Naam en voornaam</th><th rowspan="2" title="Naam gevraagd voor het schieten">✓</th>';
+  for (let r = 1; r <= k.inRondes; r++) kop1 += `<th colspan="3" class="kp-dik">Inschieten ${r}</th>`;
+  kop1 += `<th rowspan="2">Totaal<br>/${k.inRondes * 3}</th>`;
+  for (let r = 1; r <= k.kavRondes; r++) kop1 += `<th colspan="3" class="kp-dik">Kaveling ${r}</th>`;
+  const kop2 = kolommen.map(c => `<th class="${c.b === 1 ? 'kp-dik' : ''}">${c.b}</th>`).join('');
+  let rijen = '';
+  schutters.forEach((pid, nr) => {
+    let cel = '', inTot = 0;
+    kolommen.forEach((c, ci) => {
+      const i = idx(c, nr), x = sch[i];
+      if (c.f === 'i' && x && x.w === 'P') inTot++;
+      const isVolg = i === s.volgende;
+      const klik = open && isVolg && !w.gevalideerd ? `onclick="korpsSchotKiezen(${w.id},'${pl.id}')"` : '';
+      cel += `<td class="kp-v ${c.b === 1 ? 'kp-dik' : ''} ${x ? (x.w === 'P' ? 'kp-p' : 'kp-x') : ''} ${isVolg ? 'kp-volg' : ''}" ${klik} title="${x && x.reden ? esc(KORPS_REDEN_TXT(x.reden)) : ''}">${x ? x.w : ''}</td>`;
+      if (c.f === 'i' && c.r === k.inRondes && c.b === 3) cel += `<td class="kp-tot">${inTot}</td>`;
+    });
+    const ok = !!pl.naamOk[pid];
+    rijen += `<tr class="${s.slot && Number(s.slot.pid) === Number(pid) ? 'kp-beurt' : ''}"><td><b>${nr + 1}</b></td><td style="text-align:left">${esc(korpsNaam(pid))}${pl.buksmeester && Number(pl.buksmeester) === Number(pid) ? ' <span class="meta">(buksmeester)</span>' : ''}</td>
+      <td><input type="checkbox" ${ok ? 'checked' : ''} ${open ? '' : 'disabled'} onchange="korpsNaamOk(${w.id},'${pl.id}',${Number(pid)},this.checked)"></td>${cel}</tr>`;
+  });
+  const ctrl = pl.controle.map((v, i) => `<button class="kp-ctrl ${v === 'P' ? 'kp-p' : v === 'X' ? 'kp-x' : ''}" ${open ? '' : 'disabled'} onclick="korpsControle(${w.id},'${pl.id}',${i})">${v || '·'}</button>`).join('');
+  const kandidaten = [...new Set([...schutters.map(Number), ...(pl.buksmeester ? [Number(pl.buksmeester)] : [])])];
+  const opm = sch.map((x, i) => ({ x, sl: s.slots[i] })).filter(o => o.x.w === 'X' && o.x.reden && o.x.reden !== 'mis' && o.sl)
+    .map(o => `${o.sl.f === 'i' ? 'Inschieten' : 'Kaveling'} ${o.sl.r}, ${esc(korpsNaam(o.sl.pid))}, bölke ${o.sl.nr * 3 + o.sl.b}: X – ${esc(KORPS_REDEN_TXT(o.x.reden).toLowerCase())}`).join('<br>');
+  return `<div class="card kp-kaart">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">Ploeg ${esc(pl.naam)} <span class="meta" style="font-weight:400">· ${esc(pl.boom || 'geen boom')}${pl.kant ? ' · ' + esc(pl.kant) : ''}${pl.kaartNr ? ' · kaart nr. ' + esc(pl.kaartNr) : ''}${pl.buksmeester ? ' · buksmeester ' + esc(korpsNaam(pl.buksmeester)) : ''}</span></h2>
+      <div class="row">
+        ${mag ? `<button class="ghost" onclick="korpsPloegInstellen(${w.id},'${pl.id}')">⚙ Ploeg</button>` : ''}
+        ${open && sch.length ? `<button class="ghost" onclick="korpsOngedaan(${w.id},'${pl.id}')">↶ Laatste ongedaan</button>` : ''}
+        <button class="ghost" onclick="korpsAfdrukken(${w.id},'${pl.id}')">🖨 Korpskaart</button>
+      </div>
+    </div>
+    <div class="kp-stand ${s.klaar ? (s.geplaatst ? 'ok' : 'nok') : ''}">${esc(korpsStandTekst(k, pl))}${s.slot ? ` · aan de beurt: <b>${esc(korpsNaam(s.slot.pid))}</b> (${s.slot.f === 'i' ? 'inschieten' : 'kaveling'} ${s.slot.r}, bölke ${(s.slot.nr * 3) + s.slot.b} van ${s.perRonde})` : ''}</div>
+    ${schutters.length ? `<div class="tablewrap"><table class="kp-tab"><thead><tr>${kop1}</tr><tr>${kop2}</tr></thead><tbody>${rijen}</tbody></table></div>` : '<div class="empty">Kies eerst de schutters van deze ploeg (⚙ Ploeg).</div>'}
+    ${open && s.slot ? `<div class="row" style="margin-top:8px"><button onclick="korpsSchotKiezen(${w.id},'${pl.id}')">🎯 Volgend schot invullen</button></div>` : ''}
+    <div class="kp-onder">
+      <div class="kp-vak"><b>Controleschoten</b>
+        <div style="display:flex;gap:4px;margin:4px 0">${ctrl}</div>
+        <label class="meta">Gelost door <select ${open ? '' : 'disabled'} onchange="korpsVeld(${w.id},'${pl.id}','controleDoor',this.value ? Number(this.value) : '')"><option value="">–</option>${kandidaten.map(id => `<option value="${id}" ${Number(pl.controleDoor) === id ? 'selected' : ''}>${esc(korpsNaam(id))}</option>`).join('')}</select></label>
+        <label class="meta" style="display:block"><input type="checkbox" ${pl.controleGemeld ? 'checked' : ''} ${open ? '' : 'disabled'} onchange="korpsVeld(${w.id},'${pl.id}','controleGemeld',this.checked)"> gemeld bij de optekenaar</label>
+      </div>
+      <div class="kp-vak" style="flex:2"><b>Opmerkingen / betwiste schoten</b>
+        ${opm ? `<div class="meta" style="margin:4px 0">${opm}</div>` : ''}
+        <textarea rows="2" style="width:100%" ${open ? '' : 'disabled'} placeholder="Eigen opmerking" onchange="korpsVeld(${w.id},'${pl.id}','opmerking',this.value)">${esc(pl.opmerking || '')}</textarea>
+      </div>
+      <div class="kp-vak"><b>Optekenaar</b>
+        ${pl.getekend
+          ? `<div>✍ ${esc(pl.optekenaar || '')}<div class="meta">afgetekend om ${new Date(pl.getekend).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}</div></div>${mag ? `<button class="ghost" onclick="korpsHeropen(${w.id},'${pl.id}')">↺ Heropenen</button>` : ''}`
+          : `<input type="text" placeholder="Naam optekenaar" value="${esc(pl.optekenaar || '')}" ${open ? '' : 'disabled'} onchange="korpsVeld(${w.id},'${pl.id}','optekenaar',this.value.trim())">
+             ${open ? `<button style="margin-top:6px" onclick="korpsAftekenen(${w.id},'${pl.id}')">✍ Aftekenen</button>` : ''}`}
+      </div>
+      <div class="kp-vak"><b>Secretariaat</b>
+        ${pl.secretariaat && pl.secretariaat.t
+          ? `<div>Binnengebracht om ${new Date(pl.secretariaat.t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}<div class="meta">ontvangen door ${esc(pl.secretariaat.naam || '–')}</div></div>`
+          : (mag ? `<button class="ghost" onclick="korpsSecretariaat(${w.id},'${pl.id}')">📥 Kaart ontvangen</button>` : '<div class="meta">nog niet binnen</div>')}
+      </div>
+    </div>
+  </div>`;
+}
+function KORPS_REDEN_TXT(c){ const r = KORPS_REDENEN.find(x => x[0] === c); return r ? r[1] : (c || ''); }
+
+/* ploegen beheren */
+function korpsPloegNieuw(wid){
+  if (!korpsMag()) return;
+  const w = korpsW(wid);
+  const namen = w.korps.ploegen.map(p => p.naam);
+  const naam = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !namen.includes(l)) || String(namen.length + 1);
+  const bomen = bomenVan(w).filter(b => b.actief).map(b => b.naam);
+  const pl = { id: 'p' + Date.now().toString(36), naam, boom: bomen[w.korps.ploegen.length % Math.max(1, bomen.length)] || '', kant: 'rechts', kaartNr: '', buksmeester: '',
+    schutters: ['', '', '', '', '', ''], schoten: [], naamOk: {}, controle: ['', '', '', '', ''], controleDoor: '', controleGemeld: false, opmerking: '', optekenaar: '', getekend: 0, t: Date.now() };
+  w.korps.ploegen.push(pl);
+  logActie('Ploeg toegevoegd', `${w.naam}: ploeg ${naam}`);
+  korpsBewaar(w, pl);
+  korpsPloegInstellen(wid, pl.id);
+}
+function korpsPloegInstellen(wid, plId){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl) return;
+  const gestart = (pl.schoten || []).length > 0;
+  // een schutter mag maar in één ploeg van deze wedstrijd staan
+  const elders = new Set(w.korps.ploegen.filter(x => x.id !== plId).flatMap(x => ploegSchutters(x).map(Number)));
+  const opties = (sel) => '<option value="">–</option>' + players.slice().sort((a, b) => a.name.localeCompare(b.name, 'nl'))
+    .map(p => `<option value="${p.id}" ${Number(sel) === p.id ? 'selected' : ''} ${elders.has(p.id) ? 'disabled' : ''}>${esc(p.name)}${elders.has(p.id) ? ' (andere ploeg)' : ''}</option>`).join('');
+  const bomen = bomenVan(w).filter(b => b.actief).map(b => b.naam);
+  korpsModal(`<h2>Ploeg ${esc(pl.naam)} instellen</h2>
+    <div class="kp-form">
+      <label>Naam van de ploeg <input type="text" id="kpfNaam" value="${esc(pl.naam)}"></label>
+      <label>Kaart nr. <input type="text" id="kpfNr" value="${esc(pl.kaartNr || '')}"></label>
+      <label>Schietboom <select id="kpfBoom"><option value="">–</option>${bomen.map(b => `<option ${b === pl.boom ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+      <label>Kant <select id="kpfKant">${['rechts', 'links'].map(x => `<option ${x === pl.kant ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label>Buksmeester <select id="kpfBuks">${opties(pl.buksmeester).replace(/ disabled/g, '')}</select></label>
+    </div>
+    <h3 style="margin:12px 0 4px">Schutters in schietvolgorde${gestart ? ' <span class="meta">(vast: er is al geschoten)</span>' : ''}</h3>
+    <div class="kp-form">${[0, 1, 2, 3, 4, 5].map(i => `<label>${i + 1}. <select id="kpfS${i}" ${gestart ? 'disabled' : ''}>${opties(pl.schutters[i])}</select></label>`).join('')}</div>
+    <div class="meta" style="margin-top:6px">Controleer of alle namen en voornamen volledig zijn ingevuld.</div>
+    <div class="row" style="justify-content:space-between;margin-top:14px">
+      <button class="ghost" onclick="korpsPloegWeg(${wid},'${plId}')" ${gestart ? 'disabled' : ''}>🗑 Ploeg verwijderen</button>
+      <div class="row"><button class="ghost" onclick="korpsModalSluit()">Annuleren</button><button onclick="korpsPloegOpslaan(${wid},'${plId}')">✓ Opslaan</button></div>
+    </div>`);
+}
+function korpsPloegOpslaan(wid, plId){
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || !korpsMag()) return;
+  const v = id => document.getElementById(id).value;
+  if (!(pl.schoten || []).length) {
+    const lijst = [0, 1, 2, 3, 4, 5].map(i => v('kpfS' + i)).map(x => x ? Number(x) : '');
+    const gekozen = lijst.filter(Boolean);
+    if (new Set(gekozen).size !== gekozen.length) { alert('Een schutter staat twee keer in de ploeg.'); return; }
+    // de gekozen schutters bovenaan, in de gekozen volgorde
+    pl.schutters = [...gekozen, ...Array(6 - gekozen.length).fill('')];
+  }
+  pl.naam = v('kpfNaam').trim() || pl.naam;
+  pl.kaartNr = v('kpfNr').trim();
+  pl.boom = v('kpfBoom');
+  pl.kant = v('kpfKant');
+  pl.buksmeester = v('kpfBuks') ? Number(v('kpfBuks')) : '';
+  korpsModalSluit();
+  korpsBewaar(w, pl);
+  if (ploegSchutters(pl).length && ploegSchutters(pl).length < 6) setTimeout(() => alert(`Ploeg ${pl.naam} heeft ${ploegSchutters(pl).length} schutters. Een korps telt normaal 6 schutters.`), 50);
+}
+async function korpsPloegWeg(wid, plId){
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || !confirm(`Ploeg ${pl.naam} verwijderen?`)) return;
+  w.korps.ploegen = w.korps.ploegen.filter(x => x.id !== plId);
+  korpsModalSluit();
+  korpsBewaar(w, null);
+}
+function korpsRondes(wid, veld, n){
+  if (!korpsMag()) return;
+  const w = korpsW(wid);
+  w.korps[veld] = Math.max(1, Number(n) || 1);
+  w.korps.ploegen.forEach(pl => { pl.t = Date.now(); });
+  korpsBewaar(w, null);
+}
+function korpsVeld(wid, plId, veld, waarde){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || pl.getekend) return;
+  pl[veld] = waarde;
+  korpsBewaar(w, pl);
+}
+function korpsNaamOk(wid, plId, pid, aan){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || pl.getekend) return;
+  if (aan) pl.naamOk[pid] = true; else delete pl.naamOk[pid];
+  korpsBewaar(w, pl);
+}
+function korpsControle(wid, plId, i){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || pl.getekend) return;
+  pl.controle[i] = { '': 'P', P: 'X', X: '' }[pl.controle[i] || ''];
+  korpsBewaar(w, pl);
+}
+function korpsOngedaan(wid, plId){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || pl.getekend || !pl.schoten.length) return;
+  if (!confirm('Het laatste schot van deze ploeg wissen?')) return;
+  pl.schoten.pop();
+  korpsBewaar(w, pl);
+}
+function korpsAftekenen(wid, plId){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl) return;
+  if (!pl.optekenaar) { alert('Vul eerst de naam van de optekenaar in.'); return; }
+  const s = korpsStand(w.korps, pl);
+  if (!s.klaar && !confirm('Deze ploeg is nog niet klaar met schieten. Toch aftekenen?')) return;
+  pl.getekend = Date.now();
+  logActie('Korpskaart afgetekend', `${w.naam}: ploeg ${pl.naam} door ${pl.optekenaar}`);
+  korpsBewaar(w, pl);
+}
+async function korpsHeropen(wid, plId){
+  if (!(await controleerWw('een afgetekende korpskaart heropenen'))) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl) return;
+  pl.getekend = 0;
+  logActie('Korpskaart heropend', `${w.naam}: ploeg ${pl.naam}`);
+  korpsBewaar(w, pl);
+}
+function korpsSecretariaat(wid, plId){
+  if (!korpsMag()) return;
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl) return;
+  const naam = prompt('Ontvangen door (naam):', '');
+  if (naam === null) return;
+  pl.secretariaat = { naam: naam.trim(), t: Date.now() };
+  korpsBewaar(w, pl);
+}
+
+/* een schot invullen: eerst de naam vragen, dan P of X (met de reden) */
+let korpsDoel = null;
+function korpsSchotKiezen(wid, plId){
+  if (!korpsMag()) { alert('Alleen de beheerder of wedstrijdleider kan scores invullen op de pc.'); return; }
+  const w = korpsW(wid), pl = korpsPl(w, plId);
+  if (!pl || pl.getekend || w.gevalideerd) return;
+  const s = korpsStand(w.korps, pl);
+  if (!s.slot) return;
+  korpsDoel = { wid, plId };
+  const pid = s.slot.pid;
+  const ok = !!pl.naamOk[pid];
+  korpsModal(`<h2>${esc(korpsNaam(pid))}</h2>
+    <div class="meta" style="margin-bottom:8px">Ploeg ${esc(pl.naam)} · ${s.slot.f === 'i' ? 'Inschieten' : 'Kaveling'} ${s.slot.r} · bölke ${s.slot.nr * 3 + s.slot.b} van ${s.perRonde}</div>
+    ${ok ? '' : `<button class="kp-naam" onclick="korpsNaamBevestig()">✓ Naam gevraagd: ${esc(korpsNaam(pid))}</button><div class="meta" style="margin:4px 0 8px">Vraag de naam van de schutter voor hij of zij begint te schieten.</div>`}
+    <div class="kp-px"><button class="kp-knopP" ${ok ? '' : 'disabled'} onclick="korpsZet('P')">P<small>punt</small></button><button class="kp-knopX" ${ok ? '' : 'disabled'} onclick="korpsToonRedenen()">X<small>misser</small></button></div>
+    <div id="kpRedenen" hidden><b>Waarom X?</b><div class="kp-redenen">${KORPS_REDENEN.map(r => `<button class="ghost" data-reden="${r[0]}" onclick="korpsZet('X','${r[0]}')">${r[1]}</button>`).join('')}</div></div>
+    <div class="row" style="justify-content:space-between;margin-top:12px">
+      <button class="ghost" id="kpMinuut" ${ok ? '' : 'disabled'} onclick="korpsMinuut()">⏱ 1 minuut wachten</button>
+      <button class="ghost" onclick="korpsModalSluit()">Annuleren</button>
+    </div>`);
+}
+function korpsNaamBevestig(){
+  const w = korpsW(korpsDoel.wid), pl = korpsPl(w, korpsDoel.plId);
+  const s = korpsStand(w.korps, pl);
+  pl.naamOk[s.slot.pid] = true;
+  korpsBewaar(w, pl);
+  korpsSchotKiezen(korpsDoel.wid, korpsDoel.plId);
+}
+function korpsToonRedenen(){ document.getElementById('kpRedenen').hidden = false; }
+// blokje geraakt maar niet gevallen: de schutter mag met de buks geschouderd één minuut wachten
+function korpsMinuut(){
+  const knop = document.getElementById('kpMinuut');
+  let n = 60;
+  clearInterval(window.korpsKlok);
+  knop.disabled = true;
+  knop.textContent = '⏱ 60 s';
+  window.korpsKlok = setInterval(() => {
+    n--;
+    const kn = document.getElementById('kpMinuut');
+    if (!kn) { clearInterval(window.korpsKlok); return; }
+    kn.textContent = n > 0 ? `⏱ ${n} s` : '⏱ Minuut voorbij: niet gevallen = X';
+    if (n <= 0) {
+      clearInterval(window.korpsKlok);
+      korpsToonRedenen();
+      const b = document.querySelector('#kpRedenen [data-reden="minuut"]');
+      if (b) b.classList.add('kp-nadruk');
+    }
+  }, 1000);
+}
+function korpsZet(waarde, reden){
+  if (!korpsDoel) return;
+  const w = korpsW(korpsDoel.wid), pl = korpsPl(w, korpsDoel.plId);
+  if (!pl || pl.getekend) return;
+  const voor = korpsStand(w.korps, pl);
+  if (!voor.slot || !pl.naamOk[voor.slot.pid]) return;
+  pl.schoten.push({ w: waarde, reden: waarde === 'X' ? (reden || 'mis') : '', t: Date.now() });
+  korpsModalSluit();
+  korpsBewaar(w, pl);
+  const na = korpsStand(w.korps, pl);
+  if (!voor.inKlaar && na.inKlaar) setTimeout(() => alert(na.geplaatst ? `Ploeg ${pl.naam}: ${na.inRaak}/${na.nIn} bij het inschieten. Geplaatst voor de kaveling.` : `Ploeg ${pl.naam}: ${na.inRaak}/${na.nIn} bij het inschieten. Niet geplaatst voor de kaveling.`), 50);
+  else if (na.eersteX >= 0 && voor.eersteX < 0) setTimeout(() => alert(`Ploeg ${pl.naam}: eerste X bij de kaveling (kaveling ${na.xRonde}, bölke ${na.xBolke} van ${na.perRonde}).`), 50);
+}
+function korpsModal(html){
+  let m = document.getElementById('korpsModal');
+  if (!m) { m = document.createElement('div'); m.id = 'korpsModal'; m.className = 'kp-modal'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="kp-box">${html}</div>`;
+  m.hidden = false;
+}
+function korpsModalSluit(){ const m = document.getElementById('korpsModal'); if (m) m.hidden = true; clearInterval(window.korpsKlok); }
+
+/* afdrukken: de korpskaart zoals op papier (A4 liggend), zonder federatielogo */
+function korpsKaartHTML(w, pl){
+  const k = w.korps, s = korpsStand(k, pl), sch = pl.schoten || [];
+  const schutters = ploegSchutters(pl);
+  let kop1 = '<th rowspan="2">Nr</th><th rowspan="2">Naam en voornaam</th><th rowspan="2">✓</th>';
+  let kop2 = '';
+  for (let r = 1; r <= k.inRondes; r++) { kop1 += `<th colspan="3" class="dik">Inschieten ${r}</th>`; kop2 += '<th class="dik">1</th><th>2</th><th>3</th>'; }
+  kop1 += `<th rowspan="2">Totaal<br>/${k.inRondes * 3}</th>`;
+  for (let r = 1; r <= k.kavRondes; r++) { kop1 += `<th colspan="3" class="dik">Kaveling ${r}</th>`; kop2 += '<th class="dik">1</th><th>2</th><th>3</th>'; }
+  const rij = (pid, nr) => {
+    let c = '', tot = 0;
+    for (const f of ['i', 'k']) {
+      const n = f === 'i' ? k.inRondes : k.kavRondes;
+      for (let r = 1; r <= n; r++) for (let b = 1; b <= 3; b++) {
+        const x = sch[(f === 'i' ? 0 : s.nIn) + (r - 1) * s.perRonde + nr * 3 + (b - 1)];
+        if (f === 'i' && x && x.w === 'P') tot++;
+        c += `<td class="v ${b === 1 ? 'dik' : ''} ${x && x.w === 'X' ? 'mis' : ''}">${x ? x.w : ''}</td>`;
+      }
+      if (f === 'i') c += `<td class="tot">${tot}</td>`;
+    }
+    return `<tr><td class="nr">${nr + 1}</td><td class="nm">${esc(korpsNaam(pid))}</td><td>${pl.naamOk[pid] ? '✓' : ''}</td>${c}</tr>`;
+  };
+  let som = `<td colspan="3" style="text-align:right;padding-right:2mm">Punten per ronde</td>`;
+  for (const f of ['i', 'k']) {
+    const n = f === 'i' ? k.inRondes : k.kavRondes;
+    for (let r = 1; r <= n; r++) {
+      const deel = sch.slice((f === 'i' ? 0 : s.nIn) + (r - 1) * s.perRonde, (f === 'i' ? 0 : s.nIn) + r * s.perRonde);
+      const p = deel.filter(x => x.w === 'P').length, x = deel.some(y => y.w === 'X');
+      som += `<td colspan="3" class="dik">${deel.length ? p + (x && f === 'k' ? ' + X' : '') : '–'}</td>`;
+    }
+    if (f === 'i') som += `<td>${s.inRaak}</td>`;
+  }
+  const opm = sch.map((x, i) => ({ x, sl: s.slots[i] })).filter(o => o.x.w === 'X' && o.x.reden && o.x.reden !== 'mis' && o.sl)
+    .map(o => `${o.sl.f === 'i' ? 'Inschieten' : 'Kaveling'} ${o.sl.r}, ${esc(korpsNaam(o.sl.pid))}, bölke ${o.sl.nr * 3 + o.sl.b}: X – ${esc(KORPS_REDEN_TXT(o.x.reden).toLowerCase())}`);
+  if (pl.opmerking) opm.push(esc(pl.opmerking));
+  const tijd = t => t ? new Date(t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }) : '';
+  const kav = !s.inKlaar ? 'Inschieten nog bezig' : !s.geplaatst ? 'Niet geplaatst voor de kaveling'
+    : s.eersteX >= 0 ? `Kaveling: eerste X in <b>kaveling ${s.xRonde}</b>, bölke <b>${s.xBolke}</b> van ${s.perRonde}` : `Kaveling: ${s.kavRaak} punten op rij`;
+  return `<div class="kaart">
+  <div class="kop">
+    ${schut.logo ? `<img class="logo" src="${schut.logo}" alt="">` : '<div class="logo"></div>'}
+    <div style="flex:1"><div class="titel">KORPSKAART</div><div class="sub">${esc(schut.naam || '')}</div></div>
+    <div style="text-align:right;font-size:9pt">${pl.kaartNr ? `Kaart nr. <b>${esc(pl.kaartNr)}</b><br>` : ''}${esc(pl.boom || '')}${pl.kant ? ` · kant <b>${esc(pl.kant)}</b>` : ''}</div>
+  </div>
+  <div class="velden">
+    <div class="veld"><b>Wedstrijd</b> ${esc(w.naam)}</div>
+    <div class="veld"><b>Datum</b> ${esc(datumNL(w.datum))}</div>
+    <div class="veld"><b>Ploeg</b> ${esc(pl.naam)}</div>
+    <div class="veld"><b>Buksmeester</b> ${pl.buksmeester ? esc(korpsNaam(pl.buksmeester)) : ''}</div>
+  </div>
+  <table><thead><tr>${kop1}</tr><tr>${kop2}</tr></thead><tbody>${schutters.map(rij).join('')}<tr class="som">${som}</tr></tbody></table>
+  <div class="uitslag"><span>Inschieten: <b>${s.inRaak} / ${s.nIn}</b>${s.inKlaar ? (s.geplaatst ? ' · geplaatst voor kaveling' : ' · niet geplaatst') : ''}</span><span>${kav}</span></div>
+  <div class="legende"><b>P</b> = punt · <b>X</b> = misser · ✓ = naam gevraagd vóór het schieten · Zestal begint bovenaan, van buiten naar binnen en van boven naar beneden.</div>
+  <div class="onder">
+    <div class="vak" style="flex:1.4"><b>Opmerkingen / betwiste schoten</b>${opm.join('<br>')}</div>
+    <div class="vak"><b>Controleschoten</b>Gelost door: ${pl.controleDoor ? esc(korpsNaam(pl.controleDoor)) : ''}<br>Gemeld bij optekenaar: ${pl.controleGemeld ? '✓' : ''}<br>5 blokjes: <b>${pl.controle.map(x => x || '·').join(' ')}</b></div>
+    <div class="vak"><b>Optekenaar</b>Naam: ${esc(pl.optekenaar || '')}<br>${pl.getekend ? `Afgetekend om ${tijd(pl.getekend)}` : ''}<div class="hand">Handtekening</div></div>
+    <div class="vak"><b>Secretariaat</b>${pl.secretariaat && pl.secretariaat.t ? `Binnengebracht om ${tijd(pl.secretariaat.t)}<br>Ontvangen door: ${esc(pl.secretariaat.naam || '')}` : ''}</div>
+  </div>
+</div>`;
+}
+function korpsAfdrukken(wid, plId){
+  const w = korpsW(wid);
+  if (!isOfficieel(w)) return;
+  const ploegen = plId ? w.korps.ploegen.filter(x => x.id === plId) : w.korps.ploegen;
+  if (!ploegen.length) { alert('Er zijn nog geen ploegen.'); return; }
+  const css = `@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0;font-size:10pt}
+  .kaart{border:2px solid #111;padding:5mm 6mm;page-break-after:always;break-after:page}.kaart:last-child{page-break-after:auto;break-after:auto}
+  .kop{display:flex;align-items:center;gap:6mm;border-bottom:2px solid #111;padding-bottom:3mm}.logo{width:18mm;height:18mm;object-fit:contain}
+  .titel{font-size:20pt;font-weight:800;letter-spacing:.08em}.sub{font-size:9pt;color:#333}
+  .velden{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm 6mm;margin:3mm 0 4mm}.veld{border-bottom:1px solid #111;padding:1mm 0;font-size:9pt}.veld b{color:#333;margin-right:2mm}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #111;text-align:center;padding:0;height:8.5mm;font-size:9pt}
+  th{background:#eee;font-size:7.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.nm{text-align:left;padding:0 2mm;width:46mm}td.nr{width:7mm;font-weight:700}
+  td.v{font-size:11pt;font-weight:700}.dik{border-left:2.5px solid #111}td.tot{font-weight:700;background:#f6f6f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  td.mis{color:#b00;background:#fde8e8;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.som td{background:#f6f6f6;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .uitslag{margin-top:3mm;display:flex;gap:6mm;font-size:9.5pt}.uitslag span{border:1.5px solid #111;padding:1.5mm 3mm}.legende{font-size:8pt;color:#333;margin-top:2mm}
+  .onder{display:flex;gap:4mm;margin-top:4mm}.vak{flex:1;border:1px solid #111;min-height:22mm;padding:2mm;font-size:8.5pt}.vak b{display:block;margin-bottom:1mm}
+  .hand{margin-top:6mm;border-top:1px dotted #555;font-size:7pt;color:#777}`;
+  const html = `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Korpskaart ${esc(w.naam)}</title><style>${css}</style></head><body>${ploegen.map(pl => korpsKaartHTML(w, pl)).join('')}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+  const venster = window.open('', '_blank');
+  if (!venster) { alert('Het afdrukvenster werd geblokkeerd. Sta pop-ups toe voor deze pagina.'); return; }
+  venster.document.open(); venster.document.write(html); venster.document.close();
+}
+
+/* statistieken: alleen clubwedstrijden, alleen officiële, of alle */
+function statSoort(){
+  if (window.rapportPreset) return window.rapportPreset.soort || 'alle';
+  if (window.statTab === 'rapport') return 'alle';
+  const el = document.getElementById('statSoort');
+  return el ? el.value : 'alle';
+}
+function soortPast(w){
+  const s = statSoort();
+  return s === 'alle' || (s === 'officieel' ? isOfficieel(w) : !isOfficieel(w));
+}
+function renderKorpsStat(){
+  const el = document.getElementById('blokKorps');
+  if (!el) return;
+  const f = statFilterWed();
+  const weds = wedstrijden.filter(w => isOfficieel(w) && inPeriode(w, f) && w.korps && normKorps(w.korps).ploegen.length)
+    .sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
+  el.hidden = !weds.length;
+  if (!weds.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<h2>🏅 Officiële wedstrijden: ploegen <span class="uitleg" title="Per officiële wedstrijd de stand van de ploegen: eerst de ploegen die geplaatst zijn voor de kaveling, dan het meeste punten op rij bij de kaveling, dan het meeste raak bij het inschieten.">ⓘ</span></h2>'
+    + weds.map(w => `<h3 style="margin:12px 0 6px">${esc(w.naam)} <span class="meta">(${esc(datumNL(w.datum))})</span></h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Ploeg</th><th>Schutters</th><th>Inschieten</th><th>Kaveling</th></tr></thead><tbody>`
+      + korpsRangschik(w.korps).map((r, i) => `<tr class="${i === 0 && r.s.geplaatst ? 'rank1' : ''}"><td>${i + 1}</td><td>${esc(r.pl.naam)}</td><td>${ploegSchutters(r.pl).map(korpsNaam).map(esc).join(', ')}</td><td>${r.s.inRaak}/${r.s.nIn}${r.s.inKlaar ? (r.s.geplaatst ? ' ✓' : ' ✕') : ''}</td><td>${r.s.geplaatst ? r.s.kavRaak + ' op rij' + (r.s.eersteX >= 0 ? ` · X in kaveling ${r.s.xRonde}, bölke ${r.s.xBolke}` : '') : '–'}</td></tr>`).join('')
+      + '</tbody></table></div>').join('');
+}
+
+
 /* ==========================================================
    Gegevens
    players:     [{id, name}]
@@ -1581,6 +2203,7 @@ function kiesWedType(t){
   document.getElementById('kastenVeld').hidden = t !== 'Kast';
 }
 function addWedFromForm(){
+  if (alleenLezen) { alert('Als kijker kun je geen wedstrijd aanmaken.'); return; }
   const naamIn = document.getElementById('wedNaamIn');
   const datumIn = document.getElementById('wedDatumIn');
   const naam = naamIn.value.trim();
@@ -1597,10 +2220,12 @@ function addWedFromForm(){
     const nk = Number(document.getElementById('wedKastenAantal').value) || 1;
     if (nk > 1) w.kasten = Array.from({ length: nk }, (_, i) => ({ nr: i + 1, naam: 'Kast ' + (i + 1), actief: true }));
   }
+  if (document.getElementById('wedSoortIn').value === 'officieel') { w.soort = 'officieel'; w.korps = korpsStd(); w.locatie = 'Buiten'; }
   wedstrijden.push(w);
   activeWed = w.id;
   openPlayer = null;
   naamIn.value = '';
+  if (isOfficieel(w)) { logActie('Officiële wedstrijd aangemaakt', w.naam); saveAll(); renderInstellingen(); location.hash = '#punten'; return; }
   saveAll();
   renderInstellingen();
   autoKoppelEnkel();
@@ -1630,12 +2255,12 @@ function renderWedBeheer(){
         const bomen = buiten ? bomenVan(w).filter(b => b.actief).length : '–';
         return `<tr>
           <td>${esc(datumNL(w.datum))}</td>
-          <td>${esc(w.naam)}</td>
+          <td>${esc(w.naam)}${isOfficieel(w) ? ' <span class="kp-label">🏅 officieel</span>' : ''}</td>
           <td>${buiten ? '🌳 Buiten' : '🏠 Kast'}</td>
           <td>${bomen}</td>
           <td>${w.gevalideerd ? '✓ afgesloten' : 'open'}</td>
           <td>
-            <button class="ghost" onclick="openDeelnemers(${w.id})">👥 Deelnemers</button>
+            ${isOfficieel(w) ? `<button class="ghost" onclick="activeWed=${w.id};saveAll();location.hash='#punten'">🏅 Ploegen</button>` : `<button class="ghost" onclick="openDeelnemers(${w.id})">👥 Deelnemers</button>`}
             ${buiten ? '' : `<button class="ghost" onclick="openKasten(${w.id})">🏠 Kasten</button>`}
             ${w.gevalideerd
               ? `<button class="ghost" onclick="heropenWedId(${w.id})">↺ Heropenen</button>`
@@ -1790,6 +2415,7 @@ async function resetWed(){
   if (!(await afgeslotenOk(w, 'alle scores van deze wedstrijd te wissen'))) return;
   if (!confirm(`Alle scores en validaties van ${w.naam} wissen?`)) return;
   w.entries = {};
+  if (isOfficieel(w) && w.korps) normKorps(w.korps).ploegen.forEach(pl => { Object.assign(pl, { schoten: [], naamOk: {}, controle: ['', '', '', '', ''], controleDoor: '', controleGemeld: false, opmerking: '', optekenaar: '', getekend: 0, secretariaat: null, t: Date.now() }); });
   openPlayer = null;
   saveAll();
   renderPunten();
@@ -2314,6 +2940,7 @@ function renderPunten(){
   renderWedBar();
   renderKlassement();
   renderSchutters();
+  korpsPcToon();
 }
 
 /* ---------- overzicht ---------- */
@@ -4006,6 +4633,7 @@ function statSpelers(){
 function leesPeriode(v){ return !v || v === 'alle' ? null : String(v).indexOf('sz:') === 0 ? String(v) : Number(v); }
 function statFilterWed(){ return leesPeriode(document.getElementById('statFilter').value); }
 function inPeriode(w, f){
+  if (typeof soortPast === 'function' && !soortPast(w)) return false;
   if (f === null || f === undefined) return true;
   if (typeof f === 'string') return seizoenVan(w.datum, seizoenInst().start) === f.slice(3);
   return w.id === f;
@@ -4016,7 +4644,7 @@ function periodeOpties(){
   const weds = wedstrijden.slice().sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
   return '<option value="alle">Alle wedstrijden</option>'
     + (sz.length ? `<optgroup label="Seizoen">${sz.map(z => `<option value="sz:${z}">Seizoen ${z}</option>`).join('')}</optgroup>` : '')
-    + `<optgroup label="Eén wedstrijd">${weds.map(w => `<option value="${w.id}">${esc(w.naam)} (${esc(datumNL(w.datum))})</option>`).join('')}</optgroup>`;
+    + `<optgroup label="Eén wedstrijd">${weds.map(w => `<option value="${w.id}">${isOfficieel(w) ? '🏅 ' : ''}${esc(w.naam)} (${esc(datumNL(w.datum))})</option>`).join('')}</optgroup>`;
 }
 function statsVoor(pid, wedFilter){
   let gespeeld = 0, totaal = 0, gR = 0, kR = 0, gM = 0, kM = 0;
@@ -4127,6 +4755,7 @@ function rapportMail(){
   window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(tekst)}`;
 }
 function renderStatistieken(){
+  setTimeout(() => { if (typeof renderKorpsStat === 'function') renderKorpsStat(); }, 0);
   const sel = document.getElementById('statFilter');
   const spSel = document.getElementById('statSpeler');
   const vorigeSp = spSel.value || 'alle';
@@ -4170,6 +4799,12 @@ function renderStatistieken(){
   if (typeof voegUitlegToe === 'function') voegUitlegToe();
 }
 document.getElementById('statFilter') && document.getElementById('statFilter').addEventListener('change', renderStatistieken);
+document.getElementById('statSoort') && document.getElementById('statSoort').addEventListener('change', () => {
+  try { localStorage.setItem('winbuck-statsoort', document.getElementById('statSoort').value); } catch (e) {}
+  renderStatistieken();
+  if (window.statTab === 'vergelijk' && typeof renderVergelijk === 'function') renderVergelijk();
+});
+try { const ss = localStorage.getItem('winbuck-statsoort'); if (ss && document.getElementById('statSoort')) document.getElementById('statSoort').value = ss; } catch (e) {}
 document.getElementById('statSpeler') && document.getElementById('statSpeler').addEventListener('change', renderStatistieken);
 document.getElementById('rapPdf') && document.getElementById('rapPdf').addEventListener('click', rapportPdf);
 document.getElementById('pdfMaak').addEventListener('click', pdfOpslaan);
@@ -4181,7 +4816,7 @@ document.getElementById('rapMail') && document.getElementById('rapMail').addEven
 // ---------- schutterskaart, vorm, records en druk ----------
 // wedstrijden waarin een schutter schoten heeft, oud naar nieuw
 function wedsVan(pid){
-  return wedstrijden.filter(w => w.entries && w.entries[pid] && w.entries[pid].shots.length)
+  return wedstrijden.filter(w => soortPast(w) && w.entries && w.entries[pid] && w.entries[pid].shots.length)
     .slice().sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.id - b.id);
 }
 function langsteReeks(shots){ let b = 0, h = 0; shots.forEach(s => { if (s.hit) { h++; b = Math.max(b, h); } else h = 0; }); return b; }
@@ -4401,7 +5036,7 @@ function seizoenVan(datum, start){
 }
 function seizoenData(zn){
   const inst = seizoenInst();
-  const afgesloten = wedstrijden.filter(w => w.gevalideerd);
+  const afgesloten = wedstrijden.filter(w => w.gevalideerd && soortPast(w));
   const weds = afgesloten.filter(w => seizoenVan(w.datum, inst.start) === zn).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
   if (!weds.length) return { weds, rijen: [] };
   const tabel = inst.tabel.split(',').map(Number).filter(n => !isNaN(n));
@@ -4754,6 +5389,7 @@ function toonStatTab(t, alGetekend){
   const zet = (id, zicht) => { const el = document.getElementById(id); if (el) el.style.display = zicht ? '' : 'none'; };
   zet('statFilters', t !== 'rapport');
   zet('fPeriode', t !== 'rapport');
+  zet('fSoort', t !== 'rapport');
   zet('fSchutter', t === 'schutter');
   zet('fVergelijk', t === 'vergelijk');
   zet('fClubgem', t === 'vergelijk');
@@ -5128,8 +5764,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v190</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v190</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v191</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v191</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -5211,6 +5847,8 @@ function syncIpadBinnenhalen(d){
     stat.wed++;
     // een afgesloten wedstrijd neemt geen gegevens meer van de iPad over
     if (w.gevalideerd) return;
+    // een officiële wedstrijd loopt via de korpskaart (korpsVanIpads)
+    if (isOfficieel(w)) return;
     const geldig = Object.fromEntries(Object.entries(iw.rondes || {}).filter(([k, v]) => v && typeof v === 'object'));
     // per kast: de pc wint wat hij al per kast heeft ingesteld; de iPad vult de rest aan
     Object.entries(geldig).forEach(([nr, ir]) => {
@@ -5337,6 +5975,7 @@ async function syncIpadOphalen(){
   window.bomBeurten = d.bomen || [];
   await fotosOphalen(d.roster || []);
   const s = syncIpadBinnenhalen(d);
+  korpsVanIpads(devs);
   pasBeurtToe(d.beurt);
   saveAll();
   window.lastIpadMelding = `iPad ontvangen: ${s.wed} wedstrijd(en), ${s.schoten} schoten, ${s.geen} niet op pc, ${s.onbekend} onbekend`;
@@ -5403,7 +6042,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v190';
+const APP_VERSIE = 'v191';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -5715,7 +6354,9 @@ async function syncPcUitsturen(force){
       vertrokken: (w.vertrokken || []).map(id => 'pc-' + id),
       indeling: Object.fromEntries(Object.entries(w.indeling || {}).map(([id, loc]) => ['pc-' + id, loc])),
       gevalideerd: !!w.gevalideerd,
-      blad: bladVoorIpad(w),
+      soort: w.soort || 'club',
+      korps: isOfficieel(w) ? korpsNaarIpad(w.korps) : null,
+      blad: isOfficieel(w) ? {} : bladVoorIpad(w),
       bomen: Array.isArray(w.bomen) ? w.bomen : []
     }))
   };
@@ -6019,7 +6660,9 @@ function kpVullen(){
   const w = kpW();
   if (!w) return;
   document.getElementById('kpSoort').value = isBuiten(w) ? 'korps' : 'kast';
-  document.getElementById('kpSoortTekst').textContent = isBuiten(w) ? 'Korpskaart (buiten)' : 'Schutterskaart (kast)';
+  document.getElementById('kpSoortTekst').textContent = isOfficieel(w) ? 'Officiële korpskaart' : isBuiten(w) ? 'Korpskaart (buiten)' : 'Schutterskaart (kast)';
+  const ko = document.getElementById('kpOfficieel');
+  if (ko) ko.hidden = !isOfficieel(w);
   const lok = document.getElementById('kpLocatie') || document.createElement('select');
   const opties = isBuiten(w) ? bomenVan(w).filter(b => b.actief).map(b => b.naam) : [w.locatie || 'Kast'];
   const vorige = lok.value;
