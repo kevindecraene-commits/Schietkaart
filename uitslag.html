@@ -26,9 +26,14 @@ td.pt{font-weight:700;font-size:1.05rem}
 a.wed{display:flex;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid #eee;color:inherit;text-decoration:none}
 .zacht{color:var(--zacht);font-size:.85rem}
 .scroll{overflow-x:auto}
+.livepunt{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-right:5px;vertical-align:middle}
+.livepunt.aan{background:#3fa34d;box-shadow:0 0 0 0 rgba(63,163,77,.6);animation:puls 2s infinite}
+@keyframes puls{70%{box-shadow:0 0 0 8px rgba(63,163,77,0)}100%{box-shadow:0 0 0 0 rgba(63,163,77,0)}}
 </style></head><body>
 <header><div class="s" id="schutterij">Uitslagen</div><h1 id="titel">Laden…</h1><div class="s" id="sub"></div></header>
 <main id="inhoud"><div class="kaart">Laden…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
 <script>
 const DB = 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app/rotem-7f3k9x2m/publiek';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +45,9 @@ let data = null;
 
 async function laadLijst(){
   const r = await fetch(DB + '.json');
-  const alles = (await r.json()) || {};
+  toonLijst((await r.json()) || {});
+}
+function toonLijst(alles){
   const lijst = Object.entries(alles).filter(([k, v]) => k[0] !== '_' && v && v.naam).map(([k, v]) => ({ k, ...v })).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
   document.getElementById('titel').textContent = 'Uitslagen';
   if (lijst[0]) document.getElementById('schutterij').textContent = lijst[0].schutterij || 'Uitslagen';
@@ -54,7 +61,7 @@ function teken(){
   document.title = 'Uitslag ' + w.naam;
   document.getElementById('schutterij').textContent = w.schutterij || '';
   document.getElementById('titel').textContent = w.naam;
-  document.getElementById('sub').innerHTML = `${esc(datum(w.datum))} · <span class="status ${w.afgesloten ? 'eind' : 'live'}">${w.afgesloten ? 'Einduitslag' : 'Tussenstand · wordt bijgewerkt'}</span>`;
+  document.getElementById('sub').innerHTML = `${esc(datum(w.datum))} · <span class="status ${w.afgesloten ? 'eind' : 'live'}">${w.afgesloten ? 'Einduitslag' : 'Tussenstand · live'}</span>`;
   const kasten = w.kasten || [];
   let rijen = w.rijen || [];
   if (kastFilter) {
@@ -70,7 +77,8 @@ function teken(){
     <div class="kaart scroll"><table><thead><tr><th>#</th><th style="text-align:left">Schutter</th>${kasten.length && !kastFilter ? '<th>Kast</th>' : ''}${[...Array(nR).keys()].map(i => `<th>R${i + 1}</th>`).join('')}<th>Groot</th><th>Klein</th><th>Punten</th></tr></thead><tbody>
     ${rijen.map(r => `<tr><td>${r.pos}</td><td class="nm">${esc(r.naam)}</td>${kasten.length && !kastFilter ? `<td>${esc(r.kast)}</td>` : ''}${(r.rondes || []).map(v => `<td>${fmt(v)}</td>`).join('')}<td>${r.gR}/${r.gN}</td><td>${r.kR}/${r.kN}</td><td class="pt">${fmt(r.pts)}</td></tr>`).join('') || '<tr><td colspan="9">Nog geen schoten.</td></tr>'}
     </tbody></table></div>
-    <div class="zacht" style="text-align:center">Bijgewerkt om ${new Date(w.bijgewerkt || Date.now()).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })} · <a href="?">alle uitslagen</a></div>`;
+    <div class="zacht" style="text-align:center"><span id="livebalk"></span> · Bijgewerkt om ${new Date(w.bijgewerkt || Date.now()).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · <a href="?">alle uitslagen</a></div>`;
+  toonLive(liveAan);
 }
 function zetKast(k){ kastFilter = k; teken(); }
 async function laadWed(){
@@ -79,8 +87,34 @@ async function laadWed(){
   if (!data) { document.getElementById('titel').textContent = 'Uitslag niet gevonden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Deze uitslag is niet (meer) gedeeld. <a href="?">Bekijk alle uitslagen</a>.</div>'; return; }
   teken();
   // tussenstand: elke 30 seconden opnieuw ophalen
-  if (!data.afgesloten) setTimeout(() => laadWed().catch(() => {}), 30000);
+  if (!data.afgesloten && !liveAan) setTimeout(() => { if (!liveAan) laadWed().catch(() => {}); }, 30000);
 }
-(id ? laadWed() : laadLijst()).catch(e => { document.getElementById('titel').textContent = 'Kon de uitslag niet laden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Controleer de verbinding en probeer opnieuw.</div>'; });
+// Live verbinding (zoals tussen pc en iPad): elke wijziging komt meteen binnen, zonder te verversen.
+// Lukt dat niet (bv. de bibliotheek laadt niet), dan valt de pagina terug op ophalen om de 30 seconden.
+let liveAan = false;
+function toonLive(aan){
+  liveAan = aan;
+  const el = document.getElementById('livebalk');
+  if (el) el.innerHTML = `<span class="livepunt ${aan ? 'aan' : ''}"></span>${aan ? 'Live verbonden' : 'Verbinden…'}`;
+}
+function startLive(){
+  if (!window.firebase || !firebase.database) return false;
+  try {
+    if (!firebase.apps.length) firebase.initializeApp({ databaseURL: 'https://schietkaart-rotem-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'schietkaart-rotem' });
+    const db = firebase.database();
+    db.ref('.info/connected').on('value', s => toonLive(!!s.val()));
+    if (id) {
+      db.ref('rotem-7f3k9x2m/publiek/' + id).on('value', snap => {
+        data = snap.val();
+        if (!data) { document.getElementById('titel').textContent = 'Uitslag niet gevonden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Deze uitslag is niet (meer) gedeeld. <a href="?">Bekijk alle uitslagen</a>.</div>'; return; }
+        teken();
+      }, () => { laadWed().catch(() => {}); });
+    } else {
+      db.ref('rotem-7f3k9x2m/publiek').on('value', snap => { toonLijst(snap.val() || {}); }, () => { laadLijst().catch(() => {}); });
+    }
+    return true;
+  } catch (e) { return false; }
+}
+if (!startLive()) (id ? laadWed() : laadLijst()).catch(e => { document.getElementById('titel').textContent = 'Kon de uitslag niet laden'; document.getElementById('inhoud').innerHTML = '<div class="kaart">Controleer de verbinding en probeer opnieuw.</div>'; });
 </script>
 </body></html>
