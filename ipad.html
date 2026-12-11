@@ -209,7 +209,7 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
   <div class="mbox">
     <h2>Instellingen</h2>
     <div id="kopInhoud">
-      <div class="acties"><button class="ghost" id="naamWijzig">Naam van deze iPad wijzigen</button><button class="ghost" id="locKnop">📍 Locatie van deze iPad</button></div>
+      <div class="acties"><button class="ghost" id="naamWijzig">Naam van deze iPad wijzigen</button><button class="ghost" onclick="wwWijzigen()">🔑 Mijn wachtwoord wijzigen</button><button class="ghost" id="locKnop">📍 Locatie van deze iPad</button></div>
       <div class="klein">De iPad stuurt zijn gegevens naar de online opslag (Firebase). De pc-app leest ze daar uit.</div>
       <input type="text" class="tekst" id="kopAdres" placeholder="https://jouw-project-default-rtdb.europe-west1.firebasedatabase.app">
       <div class="acties" style="justify-content:space-between">
@@ -295,6 +295,61 @@ input.tekst{width:100%;padding:10px;font-size:1rem;border:1px solid #cfc9b8;bord
   </div>
 </div>
 <script>
+/* ---------- wachtwoorden: sterk maken, controleren en zelf wijzigen ---------- */
+// Chrome waarschuwt bij een wachtwoord dat in een bekende lijst van gelekte wachtwoorden staat (bv. "welkom123").
+// Daarom: een sterk startwachtwoord voorstellen en iedereen zijn eigen wachtwoord laten wijzigen.
+const WW_WOORDEN = ['Bolke', 'Hark', 'Buks', 'Kogel', 'Vaandel', 'Koning', 'Lat', 'Trom', 'Vendel', 'Eik', 'Linde', 'Roos', 'Kaveling', 'Schijf', 'Pijl', 'Valk'];
+function wwSterk(){
+  const r = new Uint32Array(4); crypto.getRandomValues(r);
+  const w = i => WW_WOORDEN[r[i] % WW_WOORDEN.length];
+  return `${w(0)}-${w(1)}-${w(2)}-${String(1000 + r[3] % 9000)}`;
+}
+function wwZwak(ww, naam){
+  const l = String(ww).toLowerCase();
+  if (ww.length < 10) return 'Kies een wachtwoord van minstens 10 tekens.';
+  if (/^\d+$/.test(ww)) return 'Een wachtwoord met alleen cijfers is te makkelijk.';
+  if (naam && l.includes(String(naam).toLowerCase())) return 'Het wachtwoord mag de gebruikersnaam niet bevatten.';
+  const bekend = ['wachtwoord', 'password', 'welkom', 'welcome', 'rotem', 'azerty', 'qwerty', '123456', '111111', '000000', 'abc123', 'schietkaart', 'windbuks'];
+  const hit = bekend.find(b => l.includes(b));
+  if (hit) return `"${hit}" komt in veel gelekte wachtwoorden voor. Kies iets anders of gebruik 🎲.`;
+  if (/(.)\1\1\1/.test(ww)) return 'Te veel dezelfde tekens na elkaar.';
+  return '';
+}
+function wwWijzigHTML(){
+  return `<h2>🔑 Mijn wachtwoord wijzigen</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;margin:8px 0">
+      <input type="password" id="wwOud" placeholder="Huidig wachtwoord" autocomplete="current-password" style="padding:10px;font-size:1rem">
+      <div style="display:flex;gap:6px"><input type="password" id="wwNieuw" placeholder="Nieuw wachtwoord (min. 10 tekens)" autocomplete="new-password" style="flex:1;padding:10px;font-size:1rem"><button type="button" class="ghost" onclick="const v=wwSterk();['wwNieuw','wwNieuw2'].forEach(id=>{const e=document.getElementById(id);e.value=v;e.type='text';})" title="Sterk wachtwoord voorstellen">🎲</button></div>
+      <input type="password" id="wwNieuw2" placeholder="Nieuw wachtwoord herhalen" autocomplete="new-password" style="padding:10px;font-size:1rem">
+      <div id="wwMeld" style="color:#b8412e;font-size:.95rem"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" onclick="wwSluit()">Annuleren</button><button type="button" onclick="wwOpslaan()">✓ Opslaan</button></div>`;
+}
+async function wwOpslaan(){
+  const meld = t => { document.getElementById('wwMeld').textContent = t; };
+  const u = firebase.auth().currentUser;
+  if (!u) { meld('Je bent niet ingelogd.'); return; }
+  const oud = document.getElementById('wwOud').value, n1 = document.getElementById('wwNieuw').value, n2 = document.getElementById('wwNieuw2').value;
+  if (!oud) { meld('Vul je huidige wachtwoord in.'); return; }
+  if (n1 !== n2) { meld('De twee nieuwe wachtwoorden zijn niet gelijk.'); return; }
+  const fout = wwZwak(n1, String(u.email || '').split('@')[0]);
+  if (fout) { meld(fout); return; }
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oud));
+    await u.updatePassword(n1);
+    wwSluit();
+    alert('Je wachtwoord is gewijzigd. Gebruik voortaan het nieuwe wachtwoord.');
+  } catch (e) {
+    const c = e && e.code;
+    meld(c === 'auth/wrong-password' || c === 'auth/invalid-credential' || c === 'auth/invalid-login-credentials' ? 'Je huidige wachtwoord klopt niet.'
+      : c === 'auth/too-many-requests' ? 'Te veel pogingen. Probeer het over enkele minuten opnieuw.'
+      : c === 'auth/network-request-failed' ? 'Geen internetverbinding.'
+      : 'Wijzigen mislukt: ' + ((e && e.message) || 'onbekende fout'));
+  }
+}
+function wwWijzigen(){ if (!fbIngelogd()) { alert('Log eerst in.'); return; } document.getElementById('koppelModal').hidden = true; korpsModalI(wwWijzigHTML()); setTimeout(() => document.getElementById('wwOud').focus(), 50); }
+function wwSluit(){ korpsModalSluitI(); }
+
 /* ---------- officiële wedstrijd: korpskaart op de iPad ---------- */
 // Zelfde regels als op de pc: ploegen van 6, 3 bölkes per schutter per ronde, inschieten en daarna kaveling tot de eerste X.
 // De iPad toont alleen de ploegen van zijn eigen boom. Per ploeg wint de nieuwste versie (pc of iPad).
@@ -658,8 +713,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v99</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v99</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v100</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v100</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -816,7 +871,7 @@ async function fbStatus(velden){
   try { await fetch(await fbUrl(FIREBASE_URL, 'status/ipad-' + toestelId()), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...velden, boom: getMijnLocatie() || 'onbekend', naam: toestelNaam(), versie: APP_VERSIE, wachtrij: wachtrijAantal(), fouten: lokaalLees('schietkaart-fouten', '[]') }) }); } catch (e) {}
 }
 // versie van deze app (ophogen bij elke wijziging); wordt naar het beheerdashboard gestuurd
-const APP_VERSIE = 'v99';
+const APP_VERSIE = 'v100';
 function lokaalLees(k, std){ try { return JSON.parse(localStorage.getItem(k) || std); } catch (e) { return JSON.parse(std); } }
 function wachtrijAantal(){ return Number(localStorage.getItem('schietkaart-wachtrij') || 0); }
 function wachtrijZet(n){ try { localStorage.setItem('schietkaart-wachtrij', String(n)); } catch (e) {} }

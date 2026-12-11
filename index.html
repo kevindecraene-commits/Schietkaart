@@ -449,7 +449,7 @@ body.sb td.tot{color:var(--accent)}
 <body>
 <header>
   <div class="inner">
-    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button></div>
+    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button><button type="button" onclick="wwWijzigen()" title="Mijn wachtwoord wijzigen" aria-label="Mijn wachtwoord wijzigen" style="margin-left:6px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-size:.9rem;cursor:pointer;line-height:1;padding:0">🔑</button></div>
     <nav>
       <a href="#wedstrijden" data-view="wedstrijden">Wedstrijden</a>
       <a href="#koppelen" data-view="koppelen">Koppelen</a>
@@ -584,10 +584,12 @@ body.sb td.tot{color:var(--accent)}
     <div class="card" data-sub="beveiliging">
       <h2>Gebruikers en rollen</h2>
       <div class="meta">Maak een account met een gebruikersnaam en een wachtwoord. Er is geen e-mailadres nodig. Wie geen rol in deze lijst heeft, heeft geen toegang tot de database.</div>
+      <div class="meta" style="margin-top:4px">Gebruik een sterk startwachtwoord (🎲). Een eenvoudig wachtwoord zoals "welkom123" staat in lijsten van gelekte wachtwoorden; Chrome waarschuwt dan bij het inloggen. Iedereen kan daarna zijn eigen wachtwoord wijzigen met de knop 🔑 bovenaan.</div>
       <div id="gebruikersLijst" style="margin-top:8px"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
         <input id="nGebNaam" placeholder="Gebruikersnaam" style="width:160px">
-        <input id="nGebWw" type="password" placeholder="Wachtwoord (min. 6 tekens)" style="width:200px">
+        <input id="nGebWw" type="password" placeholder="Startwachtwoord (min. 10 tekens)" autocomplete="new-password" style="width:230px">
+        <button type="button" class="ghost" onclick="const e=document.getElementById('nGebWw');e.value=wwSterk();e.type='text';" title="Sterk wachtwoord voorstellen">🎲 Sterk wachtwoord</button>
         <select id="nGebRol"><option value="wedstrijdleider">Wedstrijdleider</option><option value="boom">Boom (iPad)</option><option value="kijker">Kijker</option><option value="beheerder">Beheerder</option></select>
         <button onclick="maakGebruiker()">Account aanmaken</button>
       </div>
@@ -1031,6 +1033,61 @@ body.sb td.tot{color:var(--accent)}
 </div>
 
 <script>
+
+/* ---------- wachtwoorden: sterk maken, controleren en zelf wijzigen ---------- */
+// Chrome waarschuwt bij een wachtwoord dat in een bekende lijst van gelekte wachtwoorden staat (bv. "welkom123").
+// Daarom: een sterk startwachtwoord voorstellen en iedereen zijn eigen wachtwoord laten wijzigen.
+const WW_WOORDEN = ['Bolke', 'Hark', 'Buks', 'Kogel', 'Vaandel', 'Koning', 'Lat', 'Trom', 'Vendel', 'Eik', 'Linde', 'Roos', 'Kaveling', 'Schijf', 'Pijl', 'Valk'];
+function wwSterk(){
+  const r = new Uint32Array(4); crypto.getRandomValues(r);
+  const w = i => WW_WOORDEN[r[i] % WW_WOORDEN.length];
+  return `${w(0)}-${w(1)}-${w(2)}-${String(1000 + r[3] % 9000)}`;
+}
+function wwZwak(ww, naam){
+  const l = String(ww).toLowerCase();
+  if (ww.length < 10) return 'Kies een wachtwoord van minstens 10 tekens.';
+  if (/^\d+$/.test(ww)) return 'Een wachtwoord met alleen cijfers is te makkelijk.';
+  if (naam && l.includes(String(naam).toLowerCase())) return 'Het wachtwoord mag de gebruikersnaam niet bevatten.';
+  const bekend = ['wachtwoord', 'password', 'welkom', 'welcome', 'rotem', 'azerty', 'qwerty', '123456', '111111', '000000', 'abc123', 'schietkaart', 'windbuks'];
+  const hit = bekend.find(b => l.includes(b));
+  if (hit) return `"${hit}" komt in veel gelekte wachtwoorden voor. Kies iets anders of gebruik 🎲.`;
+  if (/(.)\1\1\1/.test(ww)) return 'Te veel dezelfde tekens na elkaar.';
+  return '';
+}
+function wwWijzigHTML(){
+  return `<h2>🔑 Mijn wachtwoord wijzigen</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;margin:8px 0">
+      <input type="password" id="wwOud" placeholder="Huidig wachtwoord" autocomplete="current-password" style="padding:10px;font-size:1rem">
+      <div style="display:flex;gap:6px"><input type="password" id="wwNieuw" placeholder="Nieuw wachtwoord (min. 10 tekens)" autocomplete="new-password" style="flex:1;padding:10px;font-size:1rem"><button type="button" class="ghost" onclick="const v=wwSterk();['wwNieuw','wwNieuw2'].forEach(id=>{const e=document.getElementById(id);e.value=v;e.type='text';})" title="Sterk wachtwoord voorstellen">🎲</button></div>
+      <input type="password" id="wwNieuw2" placeholder="Nieuw wachtwoord herhalen" autocomplete="new-password" style="padding:10px;font-size:1rem">
+      <div id="wwMeld" style="color:#b8412e;font-size:.95rem"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" onclick="wwSluit()">Annuleren</button><button type="button" onclick="wwOpslaan()">✓ Opslaan</button></div>`;
+}
+async function wwOpslaan(){
+  const meld = t => { document.getElementById('wwMeld').textContent = t; };
+  const u = firebase.auth().currentUser;
+  if (!u) { meld('Je bent niet ingelogd.'); return; }
+  const oud = document.getElementById('wwOud').value, n1 = document.getElementById('wwNieuw').value, n2 = document.getElementById('wwNieuw2').value;
+  if (!oud) { meld('Vul je huidige wachtwoord in.'); return; }
+  if (n1 !== n2) { meld('De twee nieuwe wachtwoorden zijn niet gelijk.'); return; }
+  const fout = wwZwak(n1, String(u.email || '').split('@')[0]);
+  if (fout) { meld(fout); return; }
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oud));
+    await u.updatePassword(n1);
+    wwSluit();
+    alert('Je wachtwoord is gewijzigd. Gebruik voortaan het nieuwe wachtwoord.');
+  } catch (e) {
+    const c = e && e.code;
+    meld(c === 'auth/wrong-password' || c === 'auth/invalid-credential' || c === 'auth/invalid-login-credentials' ? 'Je huidige wachtwoord klopt niet.'
+      : c === 'auth/too-many-requests' ? 'Te veel pogingen. Probeer het over enkele minuten opnieuw.'
+      : c === 'auth/network-request-failed' ? 'Geen internetverbinding.'
+      : 'Wijzigen mislukt: ' + ((e && e.message) || 'onbekende fout'));
+  }
+}
+function wwWijzigen(){ if (!fbIngelogd()) { alert('Log eerst in.'); return; } korpsModal(wwWijzigHTML()); setTimeout(() => document.getElementById('wwOud').focus(), 50); }
+function wwSluit(){ korpsModalSluit(); }
 /* ---------- officiële wedstrijd: korpskaart (ploegen van 6, inschieten en kaveling) ---------- */
 // Een officiële wedstrijd heeft w.soort = 'officieel' en w.korps = { inRondes, kavRondes, ploegen: [...] }.
 // Per ploeg staan de schoten in volgorde: ronde per ronde, schutter per schutter, telkens 3 bölkes.
@@ -5738,7 +5795,9 @@ async function maakGebruiker(){
   const ww = document.getElementById('nGebWw').value;
   const rol = document.getElementById('nGebRol').value;
   if (!fbIngelogd()) { alert('Log eerst in.'); return; }
-  if (!naam || ww.length < 6) { alert('Geef een gebruikersnaam en een wachtwoord van minstens 6 tekens.'); return; }
+  if (!naam) { alert('Geef een gebruikersnaam.'); return; }
+  const zwak = wwZwak(ww, naam);
+  if (zwak) { alert(zwak); return; }
   const sec = aanmakenAuth();
   try {
     const cred = await sec.createUserWithEmailAndPassword(loginAdres(naam), ww);
@@ -5747,7 +5806,9 @@ async function maakGebruiker(){
     await fetch(await fbUrl(SYNC_URL, 'gebruikers/' + uid), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ naam, rol }) });
     document.getElementById('nGebNaam').value = '';
     document.getElementById('nGebWw').value = '';
+    document.getElementById('nGebWw').type = 'password';
     laadGebruikers();
+    alert(`Account "${naam}" is aangemaakt.\n\nStartwachtwoord: ${ww}\n\nGeef dit door. Na het eerste inloggen kan ${naam} het zelf wijzigen met de knop 🔑 bovenaan (pc) of onder ⚙ (iPad).`);
   } catch (e) {
     alert('Aanmaken mislukt: ' + (e.code === 'auth/email-already-in-use' ? 'deze gebruikersnaam bestaat al.' : e.message));
   }
@@ -5762,8 +5823,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v193</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v193</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v194</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v194</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6040,7 +6101,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v193';
+const APP_VERSIE = 'v194';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
