@@ -689,6 +689,11 @@ body.sb td.tot{color:var(--accent)}
       </div>
       <div class="hint">Deze naam staat op de diploma's en in de Excel-export.</div>
       <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+        <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="alleUitslagenPubliek" onchange="zetAllePubliek(this.checked)" style="width:20px;height:20px"> Alle uitslagen automatisch publiek</label>
+        <div class="hint">Elke wedstrijd staat dan vanzelf op de uitslagpagina: live tijdens het schieten en als einduitslag na het afsluiten. In de kalender kan je dan elke wedstrijd aanklikken. Een wedstrijd die je niet wil tonen, haal je eruit met 🔗 Uitslag → 🚫 Niet meer publiek.</div>
+        <button class="ghost" style="margin-top:6px" onclick="alleOudeUitslagenOnline()">⬆ Alle bestaande uitslagen nu online zetten</button>
+      </div>
+      <div style="padding:12px 0;border-bottom:1px solid var(--border)">
         <div style="font-weight:600;margin-bottom:6px">Logo</div>
         <img id="logoPrev" class="logo-prev" alt="" style="display:none">
         <div class="row">
@@ -1162,10 +1167,11 @@ function publiekeKalender(){
   const items = wedstrijden.filter(w => w.datum && seizoenVan(w.datum, inst.start) >= nu)
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.id - b.id)
     .map(w => {
-      const u = w.publiek ? uitslagRijen(w).rijen : [];
+      const pub = w.publiek && !w.publiekUit;
+      const u = pub ? uitslagRijen(w).rijen : [];
       return { datum: w.datum, naam: w.naam, plaats: isBuiten(w) ? 'Buiten' : 'Kast', off: isOfficieel(w) || undefined,
         status: w.gevalideerd ? 'afgesloten' : Object.values(w.entries || {}).some(e => e.shots && e.shots.length) ? 'bezig' : 'gepland',
-        uitslag: w.publiek ? String(w.id) : undefined, winnaar: w.publiek && w.gevalideerd && u[0] ? u[0].naam : undefined };
+        uitslag: pub ? String(w.id) : undefined, winnaar: pub && w.gevalideerd && u[0] ? u[0].naam : undefined };
     });
   return { schutterij: schut.naam || '', seizoen: nu, items };
 }
@@ -2502,6 +2508,7 @@ function renderHeaderLogo(){
 }
 function renderSchutterij(){
   document.getElementById('schutNaam').value = schut.naam;
+  const ap = document.getElementById('alleUitslagenPubliek'); if (ap) ap.checked = schut.alleUitslagenPubliek !== false;
   document.getElementById('vraagDipChk').checked = !!schut.vraagDiploma;
   document.getElementById('kGroot').checked = schut.kaartGroot !== false;
   document.getElementById('kHand').checked = !!schut.kaartHandtekening;
@@ -2519,7 +2526,7 @@ function validateWed(){
   if (!confirm(`${w.naam} valideren? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
   logActie('Wedstrijd afgesloten', w.naam);
-  publiceerUitslag(w);
+  if (uitslagMagPubliek(w)) publiceerUitslag(w);
   // na elke wedstrijd: automatisch een back-up in de cloud
   setTimeout(() => cloudBackup('na ' + w.naam), 1500);
   ontgrendeldWed[w.id] = false;
@@ -2537,7 +2544,7 @@ function afsluitenWed(id){
   if (!confirm(`${w.naam} afsluiten? Daarna kunnen er geen schoten meer worden gewijzigd.`)) return;
   w.gevalideerd = true;
   logActie('Wedstrijd afgesloten', w.naam);
-  publiceerUitslag(w);
+  if (uitslagMagPubliek(w)) publiceerUitslag(w);
   // na elke wedstrijd: automatisch een back-up in de cloud
   setTimeout(() => cloudBackup('na ' + w.naam), 1500);
   ontgrendeldWed[w.id] = false;
@@ -5511,13 +5518,14 @@ async function stopPubliek(id){
   const w = wedstrijden.find(x => x.id === id);
   if (!w) return;
   try { await fetch(await fbUrl(SYNC_URL, 'publiek/' + id), { method: 'DELETE' }); } catch (e) {}
-  w.publiek = false; saveAll();
+  w.publiek = false; w.publiekUit = true; delete w.pubVinger; saveAll();
   logActie('Uitslag niet meer publiek', w.naam);
   closeModal();
 }
 async function deelUitslag(id){
   const w = wedstrijden.find(x => x.id === id);
   if (!w) return;
+  delete w.publiekUit;
   const ok = await publiceerUitslag(w);
   if (!ok) { alert('De uitslag kon niet online worden gezet. Zijn de nieuwe databaseregels al gepubliceerd?'); return; }
   logActie('Uitslag gedeeld', w.naam);
@@ -5544,18 +5552,39 @@ window.pubLaatst = window.pubLaatst || {};
 // en alleen als de stand echt veranderd is, zodat het weinig data kost
 window.pubInhoud = window.pubInhoud || {};
 window.pubWacht = window.pubWacht || {};
+function uitslagMagPubliek(w){ return !w.publiekUit && (w.publiek || schut.alleUitslagenPubliek !== false); } // standaard aan
+function wedHeeftSchoten(w){ return Object.values(w.entries || {}).some(e => e && e.shots && e.shots.length); }
+function vingerafdruk(t){ let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h); }
 function publiekBijwerken(){
-  wedstrijden.filter(w => w.publiek && !w.gevalideerd).forEach(w => {
+  wedstrijden.filter(w => uitslagMagPubliek(w) && wedHeeftSchoten(w)).forEach(w => {
     const inhoud = JSON.stringify({ ...publiekeData(w), bijgewerkt: 0 });
-    if (inhoud === window.pubInhoud[w.id] || window.pubWacht[w.id]) return;
+    const vinger = vingerafdruk(inhoud);
+    if (vinger === w.pubVinger || inhoud === window.pubInhoud[w.id] || window.pubWacht[w.id]) return;
     const wacht = Math.max(0, 3000 - (Date.now() - (window.pubLaatst[w.id] || 0)));
     window.pubWacht[w.id] = setTimeout(async () => {
       window.pubWacht[w.id] = null;
       const nu = JSON.stringify({ ...publiekeData(w), bijgewerkt: 0 });
       window.pubLaatst[w.id] = Date.now();
-      if (await publiceerUitslag(w)) window.pubInhoud[w.id] = nu;
+      if (await publiceerUitslag(w)) { window.pubInhoud[w.id] = nu; w.pubVinger = vingerafdruk(nu); }
     }, wacht);
   });
+}
+function zetAllePubliek(aan){
+  schut.alleUitslagenPubliek = !!aan;
+  saveSchut();
+  logActie(aan ? 'Alle uitslagen automatisch publiek' : 'Uitslagen niet meer automatisch publiek', '');
+  if (aan) publiekBijwerken();
+}
+function alleOudeUitslagenOnline(){
+  if (!fbIngelogd() || alleenLezen) { alert('Log in als beheerder of wedstrijdleider.'); return; }
+  const lijst = wedstrijden.filter(w => !w.publiekUit && wedHeeftSchoten(w));
+  if (!lijst.length) { alert('Er zijn nog geen wedstrijden met schoten.'); return; }
+  if (!confirm(`${lijst.length} wedstrijd(en) online zetten op de uitslagpagina?`)) return;
+  if (schut.alleUitslagenPubliek === false) { schut.alleUitslagenPubliek = true; saveSchut(); document.getElementById('alleUitslagenPubliek').checked = true; }
+  lijst.forEach(w => { delete w.pubVinger; });
+  publiekBijwerken();
+  logActie('Alle uitslagen online gezet', `${lijst.length} wedstrijden`);
+  alert('De uitslagen worden nu online gezet. Dat duurt enkele seconden.');
 }
 // ---------- uitleg bij de statistieken (muis erover, of tikken op de iPad) ----------
 const UITLEG_BLOK = {
@@ -6063,8 +6092,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v202</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v202</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v203</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v203</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6341,7 +6370,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v202';
+const APP_VERSIE = 'v203';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
