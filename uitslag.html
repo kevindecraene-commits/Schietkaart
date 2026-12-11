@@ -51,6 +51,7 @@ tr.nu td{background:#eef4ef}
   .pod .n{font-size:.95rem}.pod .pl{font-size:1.3rem}
   header h1{font-size:1.2rem}
   .beurt .bn{font-size:1.3rem}
+  .knoppen{display:none}
 }
 /* scorebordweergave: groot en donker, zoals op de tv */
 body.tv{background:#13261b;color:#f2efe6}
@@ -147,7 +148,7 @@ function wisselTv(){
   if (!aan && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (data) teken();
 }
-try { if (localStorage.getItem('uitslag-tv') === '1' || new URLSearchParams(location.search).get('tv') === '1') document.body.classList.add('tv'); } catch (e) {}
+try { if ((localStorage.getItem('uitslag-tv') === '1' && window.innerWidth > 600) || new URLSearchParams(location.search).get('tv') === '1') document.body.classList.add('tv'); } catch (e) {}
 setInterval(() => { if (data && Object.keys(pijlen).length) teken(); }, 5000); // pijlen na 20 s laten verdwijnen
 function zetKast(k){ kastFilter = k; teken(); }
 async function laadWed(){
