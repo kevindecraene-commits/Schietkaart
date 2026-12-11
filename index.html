@@ -692,6 +692,15 @@ body.sb td.tot{color:var(--accent)}
         <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="alleUitslagenPubliek" onchange="zetAllePubliek(this.checked)" style="width:20px;height:20px"> Lopende wedstrijden live te volgen op de uitslagpagina</label>
         <div class="hint">Iedereen met het adres van de uitslagpagina kan een lopende wedstrijd live volgen (namen en punten, zonder wachtwoord). Na het afsluiten blijft de einduitslag nog 24 uur staan en verdwijnt dan vanzelf. Een wedstrijd die je niet wil tonen, haal je eruit met 🔗 Uitslag → 🚫 Niet meer publiek.</div>
       </div>
+      <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+        <div style="font-weight:600;margin-bottom:6px">Logo</div>
+        <img id="logoPrev" class="logo-prev" alt="" style="display:none">
+        <div class="row">
+          <label class="lbl-btn">📂 Ander logo kiezen<input type="file" id="logoIn" accept="image/*" hidden></label>
+          <button class="ghost" id="logoDel">Logo verwijderen</button>
+        </div>
+        <div class="hint">Het logo van de schutterij staat er al in. Je kunt het vervangen door een ander bestand (liefst onder 500 KB).</div>
+      </div>
       <div class="field" style="border-bottom:none">
         <span>Na validatie vragen of diploma's gemaakt moeten worden</span>
         <input type="checkbox" id="vraagDipChk" style="width:20px;height:20px">
