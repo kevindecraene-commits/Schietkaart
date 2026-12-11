@@ -41,7 +41,7 @@ let data = null;
 async function laadLijst(){
   const r = await fetch(DB + '.json');
   const alles = (await r.json()) || {};
-  const lijst = Object.entries(alles).map(([k, v]) => ({ k, ...v })).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
+  const lijst = Object.entries(alles).filter(([k, v]) => k[0] !== '_' && v && v.naam).map(([k, v]) => ({ k, ...v })).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
   document.getElementById('titel').textContent = 'Uitslagen';
   if (lijst[0]) document.getElementById('schutterij').textContent = lijst[0].schutterij || 'Uitslagen';
   document.getElementById('inhoud').innerHTML = `<div class="kaart">${lijst.length ? lijst.map(w => `

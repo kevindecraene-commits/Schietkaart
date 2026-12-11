@@ -34,7 +34,7 @@ svg{max-width:100%;height:auto}
 <div class="cover">
   <h1>Handleiding<br>Schietkaart Rotem</h1>
   <p>Windbuksschieten · pc-app, iPad-app en beheerpagina</p>
-  <p style="margin-top:30px;font-size:11pt">Versies in deze handleiding: pc v188 · iPad v97 · beheer v18<br>December 2026</p>
+  <p style="margin-top:30px;font-size:11pt">Versies in deze handleiding: pc v189 · iPad v97 · beheer v19<br>December 2026</p>
 </div>
 
 <div class="hoofdstuk">
@@ -395,17 +395,18 @@ svg{max-width:100%;height:auto}
 
 <div class="hoofdstuk">
 <h2 id="beheer">10. De beheerpagina</h2>
-<p>Open <code>/beheer.html</code> en log in als beheerder. Het versienummer staat naast de titel. De pagina ververst vanzelf.</p>
+<p>Open <code>/beheer.html</code> en log in als beheerder. Bovenaan staat een <b>statusbalk</b>: groen als alles in orde is, oranje of rood als er iets aandacht vraagt (klik erop). Daaronder een snelmenu naar elk onderdeel. Bij elk onderdeel staat een ⓘ met uitleg. De pagina ververst elke 30 seconden.</p>
 <table>
 <tr><th>Onderdeel</th><th>Wat zie je</th></tr>
-<tr><td>Overzicht</td><td>Kerncijfers: aantal iPads online, wachtrijen, fouten.</td></tr>
-<tr><td>Activiteit</td><td>De laatste 40 acties: wie, wat, wanneer.</td></tr>
-<tr><td>Foutenlogboek</td><td>Fouten van de iPads.</td></tr>
-<tr><td>Waarschuwingen</td><td>Wat aandacht vraagt (bv. iPad offline tijdens een wedstrijd).</td></tr>
-<tr><td>Synchronisatie</td><td>Per iPad: kast of boom, laatste contact, versie, aantal niet verzonden, status. Filters en CSV-export.</td></tr>
-<tr><td>Grafieken</td><td>Activiteit in de tijd.</td></tr>
-<tr><td>Gegevens in de database</td><td>Hoeveel wedstrijden, schutters, enz.</td></tr>
-<tr><td>Verbruik</td><td>Links: link naar het officiële cijfer in Firebase. Rechts: eigen schatting per dag en deze maand.</td></tr>
+<tr><td>Overzicht</td><td>iPads online, of de pc actief en live verbonden is (met versie), de laatste back-up in de cloud en de versies die online staan.</td></tr>
+<tr><td>Aandachtspunten</td><td>Fouten bij synchroniseren, toestellen die lang niets stuurden, <b>verouderde versies</b> op pc of iPad, een te oude back-up en <b>databaseregels die niet gepubliceerd zijn</b>. Met 🔍 Databaseregels controleren test je de regels opnieuw.</td></tr>
+<tr><td>Activiteit</td><td>De laatste 100 acties, met een zoekveld.</td></tr>
+<tr><td>Foutenlogboek</td><td>Fouten van de iPads en de pc.</td></tr>
+<tr><td>Toestellen</td><td>Pc en elke iPad: kast of boom, laatste contact, versie (rood = verouderd), niet verzonden, status. Filters en CSV-export.</td></tr>
+<tr><td>Back-ups</td><td>Back-ups in de cloud met download, de Google Drive-status en een volledige back-up van de database.</td></tr>
+<tr><td>Publieke uitslagen</td><td>Alle gedeelde uitslagen met een link.</td></tr>
+<tr><td>Gebruikers en rollen</td><td>Wie toegang heeft en met welke rol (alleen lezen).</td></tr>
+<tr><td>Gegevens · Grafieken · Verbruik</td><td>Grootte van de gegevens, synchronisatie in grafiek, het verbruik (officieel en geschat).</td></tr>
 </table>
 </div>
 

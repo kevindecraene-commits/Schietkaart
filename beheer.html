@@ -38,6 +38,18 @@ input{width:100%;padding:10px;font-size:1rem;margin:5px 0;box-sizing:border-box;
 .splits{display:flex;gap:18px;flex-wrap:wrap}
 .splits>div{flex:1 1 300px;min-width:0}
 a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);border-radius:8px;color:var(--groen);text-decoration:none;font-weight:600}
+.lint{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;margin:0 0 14px;font-weight:700;color:#fff;cursor:pointer}
+.lint.groen{background:#2e7d32}.lint.oranje{background:#c47a12}.lint.rood{background:#b8412e}.lint.grijs{background:#888}
+.lint small{font-weight:400;opacity:.9}
+.snelmenu{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.snelmenu a{font-size:.85rem;padding:6px 11px;border:1px solid #d7d2c4;border-radius:999px;background:#fff;color:#333;text-decoration:none}
+.kpi-tegel{background:#fff;border:1px solid #e6e1d4;border-radius:12px;padding:12px 14px}
+.kpi-tegel .w{font-size:1.5rem;font-weight:700;margin-top:2px}
+.uitleg{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--groen);color:var(--groen);font:800 .68rem/1 system-ui,sans-serif;margin-left:7px;cursor:help;position:relative;vertical-align:middle;text-transform:none;letter-spacing:0}
+.uitleg:hover::after,.uitleg:focus::after{content:attr(data-tip);position:absolute;left:-8px;top:150%;z-index:60;width:min(340px,80vw);background:#263b2e;color:#fff;padding:10px 12px;border-radius:10px;font:400 .86rem/1.45 system-ui,sans-serif;white-space:normal;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.uitleg:focus{outline:none}
+.badge-rol{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.8rem;background:#eef3ea;color:#2e5e3e;font-weight:600}
+.oud{color:#b8412e;font-weight:700}
 #login{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #login .kaart{width:min(360px,92vw)}
 </style>
@@ -59,29 +71,39 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
 </div>
 
 <main class="raster">
+  <div class="breed" style="grid-column:1/-1">
+    <div id="lint" class="lint grijs" onclick="document.getElementById('sec-waarschuwingen').scrollIntoView({behavior:'smooth'})">Status laden…</div>
+    <nav class="snelmenu">
+      <a href="#sec-waarschuwingen">⚠ Aandachtspunten</a><a href="#sec-sync">📱 Toestellen</a><a href="#sec-activiteit">🕘 Activiteit</a><a href="#sec-backups">💾 Back-ups</a><a href="#sec-uitslagen">🔗 Uitslagen</a><a href="#sec-gebruikers">👥 Gebruikers</a><a href="#sec-verbruik">📶 Verbruik</a><a href="#sec-fouten">🐞 Fouten</a>
+    </nav>
+  </div>
   <section class="kaart breed">
     <h2>Overzicht</h2>
     <div id="kpi" class="grafieken-rij"><span class="klein">Laden…</span></div>
   </section>
 
-  <section class="kaart breed">
+  <section class="kaart breed" id="sec-waarschuwingen">
+    <h2>Aandachtspunten</h2>
+    <div id="waarschuwingen"><span class="klein">Laden…</span></div>
+    <div class="acties" style="margin-top:8px"><button class="ghost" onclick="regelsControleren(true)">🔍 Databaseregels controleren</button></div>
+    <div id="regelcheck" class="klein"></div>
+  </section>
+
+  <section class="kaart breed" id="sec-activiteit">
     <h2>Activiteit</h2>
-    <p class="klein">Wie wat heeft gedaan: afsluiten, heropenen, validaties, koppelingen en wissen. Laatste 40 acties.</p>
+    <p class="klein">Wie wat heeft gedaan: afsluiten, heropenen, validaties, koppelingen, wissen en back-ups. De laatste 100 acties.</p>
+    <input type="search" id="logZoek" placeholder="Zoek op naam, actie of wedstrijd…" oninput="filterLogboek()">
     <div id="logboek"><span class="klein">Laden…</span></div>
   </section>
 
-  <section class="kaart breed">
+  <section class="kaart breed" id="sec-fouten">
     <h2>Foutenlogboek</h2>
     <div id="foutenlog"><span class="klein">Laden…</span></div>
   </section>
 
-  <section class="kaart breed">
-    <h2>Waarschuwingen</h2>
-    <div id="waarschuwingen"><span class="klein">Laden…</span></div>
-  </section>
 
-  <section class="kaart breed">
-    <h2>Synchronisatie</h2>
+  <section class="kaart breed" id="sec-sync">
+    <h2>Toestellen</h2>
     <div id="sync"><span class="klein">Laden…</span></div>
   </section>
 
@@ -94,13 +116,24 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
     </div>
   </section>
 
-  <section class="kaart">
+  <section class="kaart" id="sec-backups">
     <h2>Back-ups</h2>
     <h3 style="margin:4px 0">☁ In de cloud</h3>
     <div id="cloudBeheer"><span class="klein">Laden…</span></div>
     <div class="klein">Download een back-up en laad hem op een andere pc via Instellingen › Back-up › Gegevens laden (.json), of zet hem daar rechtstreeks terug uit de cloud.</div>
     <h3 style="margin:12px 0 4px">Google Drive</h3>
     <div id="backup"><span class="klein">Laden…</span></div>
+  </section>
+
+  <section class="kaart" id="sec-uitslagen">
+    <h2>Publieke uitslagen</h2>
+    <div id="uitslagen"><span class="klein">Laden…</span></div>
+  </section>
+
+  <section class="kaart" id="sec-gebruikers">
+    <h2>Gebruikers en rollen</h2>
+    <div id="gebruikers"><span class="klein">Laden…</span></div>
+    <div class="klein" style="margin-top:6px">Accounts maken en rollen wijzigen doe je in de pc-app: Instellingen › Beveiliging.</div>
   </section>
 
   <section class="kaart">
@@ -110,7 +143,7 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
     <div id="tellingen"></div>
   </section>
 
-  <section class="kaart breed">
+  <section class="kaart breed" id="sec-verbruik">
     <h2>Verbruik</h2>
     <div class="splits">
       <div>
@@ -173,7 +206,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v18';
+const APP_VERSIE = 'v19';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -199,13 +232,116 @@ const APP_VERSIE = 'v18';
   document.querySelectorAll('.app-versie').forEach(e => { e.textContent = APP_VERSIE; });
 setInterval(controleer, 60000);
 })();
+// ---------- nieuwe onderdelen ----------
+// nieuwste versie die online staat, om oude toestellen te herkennen (één keer per bezoek)
+window.nieuwst = {};
+async function nieuwsteVersies(){
+  for (const [k, pad] of [['ipad', 'ipad.html'], ['pc', 'index.html']]) {
+    try { const m = (await (await fetch(pad, { cache: 'no-store' })).text()).match(/APP_VERSIE\s*=\s*'v(\d+)'/); if (m) window.nieuwst[k] = Number(m[1]); } catch (e) {}
+  }
+}
+function versieNr(v){ const m = String(v || '').match(/(\d+)/); return m ? Number(m[1]) : 0; }
+function isOud(v, soort){ const n = window.nieuwst[soort]; return n && versieNr(v) && versieNr(v) < n; }
+
+// controle: zijn de databaseregels gepubliceerd? (schrijft een testwaarde en wist ze meteen)
+window.regels = null;
+async function regelsControleren(toon){
+  const proeven = [
+    ['logboek', 'logboek/_regeltest', { tijd: Date.now(), wie: 'test', actie: 'regeltest' }],
+    ['back-ups in de cloud', 'backups/_regeltest', { meta: { test: true } }],
+    ['publieke uitslag', 'publiek/_regeltest', { test: true }],
+    ['verbruik', 'verbruik/_regeltest/beheer', 0]
+  ];
+  const res = {};
+  for (const [naam, pad, waarde] of proeven) {
+    try {
+      const r = await fetch(await url(pad), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarde) });
+      res[naam] = r.ok;
+      if (r.ok) await fetch(await url(pad), { method: 'DELETE' });
+    } catch (e) { res[naam] = null; }
+  }
+  window.regels = res;
+  if (toon) document.getElementById('regelcheck').innerHTML = Object.entries(res).map(([n, ok]) => `${ok ? '✓' : ok === false ? '✗' : '?'} ${escHtml(n)}`).join(' · ');
+  toonWaarschuwingen();
+}
+
+// publieke uitslagen
+async function toonUitslagen(){
+  const el = document.getElementById('uitslagen');
+  try {
+    const data = (await ophalen('publiek')).data || {};
+    const lijst = Object.entries(data).filter(([k, v]) => k[0] !== '_' && v && v.naam).sort((a, b) => String(b[1].datum).localeCompare(String(a[1].datum)));
+    el.innerHTML = lijst.length ? lijst.map(([k, v]) => `<div class="rij"><span>${escHtml(v.naam)} · <span class="klein">${v.afgesloten ? 'einduitslag' : 'tussenstand'}</span></span><span><a href="uitslag.html?w=${encodeURIComponent(k)}" target="_blank" rel="noopener">openen ↗</a></span></div>`).join('')
+      + `<div class="klein" style="margin-top:6px">Alle uitslagen: <a href="uitslag.html" target="_blank" rel="noopener">uitslag.html</a></div>`
+      : '<div class="klein">Nog geen uitslagen gedeeld. Dat doe je in de pc-app met 🔗 Uitslag, of automatisch bij afsluiten.</div>';
+  } catch (e) { el.innerHTML = '<div class="fout">Laden mislukt: ' + escHtml(e.message) + '</div>'; }
+}
+
+// gebruikers en rollen (alleen lezen)
+async function toonGebruikers(){
+  const el = document.getElementById('gebruikers');
+  try {
+    const data = (await ophalen('gebruikers')).data || {};
+    const lijst = Object.values(data).filter(g => g && g.rol).sort((a, b) => String(a.rol).localeCompare(String(b.rol)) || String(a.naam).localeCompare(String(b.naam)));
+    const tel = {}; lijst.forEach(g => tel[g.rol] = (tel[g.rol] || 0) + 1);
+    el.innerHTML = `<div class="klein" style="margin-bottom:6px">${Object.entries(tel).map(([r, n]) => `${n} ${escHtml(r)}`).join(' · ') || 'Geen gebruikers.'}</div>`
+      + lijst.map(g => `<div class="rij"><span>${escHtml(g.naam || '(zonder naam)')}</span><span class="badge-rol">${escHtml(g.rol)}</span></div>`).join('');
+  } catch (e) { el.innerHTML = '<div class="fout">Laden mislukt: ' + escHtml(e.message) + '</div>'; }
+}
+
+// activiteit doorzoeken
+function filterLogboek(){
+  const q = (document.getElementById('logZoek').value || '').trim().toLowerCase();
+  document.querySelectorAll('#logboek .rij').forEach(r => { r.style.display = !q || r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+}
+
+// statusbalk bovenaan: samenvatting van de aandachtspunten
+function tekenLint(regels){
+  const el = document.getElementById('lint');
+  if (!el) return;
+  const rood = regels.filter(r => r[0] === 'rood').length, oranje = regels.filter(r => r[0] === 'oranje').length;
+  // zonder gegevens nooit "alles in orde" tonen
+  if (!window.statusNu) { el.className = 'lint grijs'; el.innerHTML = window.ophaalFout ? `⚠ Kon de status niet ophalen <small>${escHtml(window.ophaalFout)} · controleer de verbinding</small>` : 'Status laden…'; return; }
+  el.className = 'lint ' + (rood ? 'rood' : oranje ? 'oranje' : 'groen');
+  el.innerHTML = rood || oranje
+    ? `⚠ ${rood + oranje} ${rood + oranje === 1 ? 'aandachtspunt' : 'aandachtspunten'} <small>${rood ? rood + ' dringend · ' : ''}klik om te bekijken</small>`
+    : '✓ Alles in orde <small>toestellen, back-ups en databaseregels</small>';
+}
+
+// uitleg bij elk onderdeel (muis erover of tikken)
+const UITLEG_BEHEER = {
+  'Overzicht': 'De belangrijkste cijfers in één oogopslag. Online = de iPad gaf de laatste minuut een teken van leven.',
+  'Aandachtspunten': 'Alles wat je aandacht vraagt: fouten bij synchroniseren, toestellen die al lang niets stuurden, oude versies, een te oude back-up of databaseregels die nog niet gepubliceerd zijn. Rood is dringend, oranje mag later.',
+  'Activiteit': 'Het logboek van belangrijke acties, met wie het deed en wanneer. Typ in het zoekveld om te filteren.',
+  'Foutenlogboek': 'De laatste fouten van de iPads en de pc, zoals een mislukte verbinding. Eén fout is meestal geen probleem; komen ze vaak terug, kijk dan naar de wifi.',
+  'Toestellen': 'Per toestel: aan welke kast of boom het hangt, wanneer het laatst contact had, welke versie het draait en of er nog iets wacht om verstuurd te worden. Een rode versie betekent: open de pagina opnieuw op dat toestel.',
+  'Grafieken': 'Hoelang geleden elk toestel synchroniseerde, hoe groot de gegevens zijn en hoeveel wedstrijden open of afgesloten zijn.',
+  'Back-ups': 'De back-ups in de cloud maakt de pc automatisch na elke wedstrijd en elke 6 uur. Download er af en toe één en bewaar die op een andere plek.',
+  'Publieke uitslagen': 'De uitslagen die iedereen zonder inloggen kan bekijken. Uit de lijst halen doe je in de pc-app met 🔗 Uitslag › Niet meer publiek.',
+  'Gebruikers en rollen': 'Wie toegang heeft en met welke rol. Beheerder: alles. Wedstrijdleider: wedstrijden leiden. Boom: een iPad aan een kast. Kijker: alleen bekijken.',
+  'Gegevens in de database': 'Telt hoeveel schutters, wedstrijden en gegevens er in de database staan. Dit haalt alles op en kost dus wat data.',
+  'Verbruik': 'Links het officiële cijfer van Firebase. Rechts een schatting van wat onze apps per dag uitwisselen. De gratis versie laat 10 GB per maand toe.'
+};
+function voegUitlegToeBeheer(){
+  document.querySelectorAll('.kaart > h2').forEach(h => {
+    if (h.querySelector('.uitleg')) return;
+    const tip = UITLEG_BEHEER[h.textContent.trim()];
+    if (!tip) return;
+    const i = document.createElement('span');
+    i.className = 'uitleg'; i.tabIndex = 0; i.textContent = 'i'; i.setAttribute('data-tip', tip); i.setAttribute('aria-label', tip);
+    h.appendChild(i);
+  });
+}
 async function toonCloudBeheer(){
   const el = document.getElementById('cloudBeheer');
   if (!el) return;
   try {
-    const ids = Object.keys((await (await fetch(await url('backups', 'shallow=true'))).json()) || {}).sort().reverse();
+    const ids = Object.keys((await (await fetch(await url('backups', 'shallow=true'))).json()) || {}).filter(k => k[0] !== '_').sort().reverse();
     const rijen = [];
     for (const id of ids) { const m = (await (await fetch(await url(`backups/${id}/meta`))).json()) || {}; rijen.push({ id, ...m }); }
+    window.laatsteCloud = rijen.length ? Math.max(...rijen.map(r => r.gemaakt || 0)) : 0;
+    if (window.ipadLijst) toonIpads();
+    toonWaarschuwingen();
     el.innerHTML = rijen.length ? rijen.map(b => `<div class="rij"><span>${b.gemaakt ? new Date(b.gemaakt).toLocaleString('nl-BE') : escHtml(b.id)} · ${escHtml(b.reden || '')} · ${b.wedstrijden ?? '?'} wedstr.</span><span><button onclick="cloudDownloadBeheer('${escHtml(b.id)}')">⬇</button></span></div>`).join('')
       : '<div class="klein">Nog geen back-ups in de cloud. De pc maakt ze automatisch na elke wedstrijd.</div>';
   } catch (e) { el.innerHTML = '<div class="fout">Laden mislukt: ' + escHtml(e.message) + '</div>'; }
@@ -267,6 +403,8 @@ function apparaatBlok(naam, s){
   const kleur = s.staat === 'fout' ? 'rood' : lamp(s.laatste);
   return `<div style="margin-bottom:10px"><strong><span class="lamp ${kleur}"></span>${naam}</strong>`
     + rij('Laatste synchronisatie', leeftijd(s.laatste))
+    + (s.versie ? rij('Versie', isOud(s.versie, 'pc') ? `<span class="oud">${escHtml(s.versie)} (verouderd)</span>` : escHtml(s.versie)) : '')
+    + (s.live !== undefined ? rij('Live verbinding', s.live ? 'ja' : 'nee (werkt via het vangnet)') : '')
     + rij('Status', staat)
     + (s.fout ? `<div class="fout">${s.fout}${s.foutTijd ? ' (' + leeftijd(s.foutTijd) + ')' : ''}</div>` : '')
     + '</div>';
@@ -290,15 +428,19 @@ function toonWaarschuwingen(){
       else if (minuten(d.laatste) > DREMPEL.stilMin) regels.push(['oranje', `${escHtml(naam)}: al ${Math.round(minuten(d.laatste) / 60)} uur niets gestuurd`]);
     });
     const pcD = s.pc || {};
-    if (!pcD.backup) regels.push(['grijs', 'Back-up: nog geen back-up gevonden']);
-    else if ((Date.now() - pcD.backup) / 3600000 > DREMPEL.backupUur) regels.push(['oranje', `Back-up: laatste is ${leeftijd(pcD.backup)}`]);
-    if (pcD.backupStatus && pcD.backupStatus !== 'ok') regels.push(['rood', 'Back-up: status is niet in orde']);
+    if (window.laatsteCloud === 0) regels.push(['rood', 'Back-up in de cloud: er is er nog geen. Maak er een in de pc-app (Instellingen › Back-up).']);
+    else if (window.laatsteCloud && (Date.now() - window.laatsteCloud) / 86400000 > 7) regels.push(['oranje', `Back-up in de cloud: de laatste is ${leeftijd(window.laatsteCloud)}`]);
+    if (pcD.backupStatus && pcD.backupStatus !== 'ok') regels.push(['oranje', 'Back-up naar Google Drive: status is niet in orde']);
+    if (isOud(pcD.versie, 'pc')) regels.push(['oranje', `Pc draait ${escHtml(pcD.versie)}, de nieuwste is v${window.nieuwst.pc}: vernieuw de pagina op de pc (Ctrl + F5).`]);
+    (window.ipadLijst || []).forEach(i => { if (isOud(i.data.versie, 'ipad')) regels.push(['oranje', `${escHtml(i.naam)} draait ${escHtml(i.data.versie)}, de nieuwste is v${window.nieuwst.ipad}: open de schietkaart opnieuw op die iPad.`]); });
   }
   const t = window.telling;
   if (t) {
     if (t.grootteKb > DREMPEL.grootteKb) regels.push(['oranje', `Gegevens: ${(t.grootteKb / 1024).toFixed(1)} MB, boven de grens van ${DREMPEL.grootteKb / 1024} MB`]);
     if (t.openOud.length) regels.push(['oranje', `Niet afgesloten van een vorige dag: ${t.openOud.map(escHtml).join(', ')}`]);
   }
+  if (window.regels) Object.entries(window.regels).filter(([, ok]) => ok === false).forEach(([n]) => regels.push(['rood', `Databaseregels: "${escHtml(n)}" werkt niet. Plak de nieuwste databaseregels in de Firebase-console (Realtime Database › Regels › Publiceren).`]));
+  tekenLint(regels);
   let tekst = regels.length ? regels.map(([k, x]) => `<div class="rij"><span><span class="lamp ${k}"></span>${x}</span></div>`).join('') : '<div class="klein">Alles in orde.</div>';
   if (!t) tekst += '<div class="klein" style="margin-top:8px">Grootte en open wedstrijden worden gecontroleerd na "Gegevens tellen".</div>';
   el.innerHTML = tekst;
@@ -317,7 +459,7 @@ function exportCsv(){
 async function toonVerbruik(){
   const el = document.getElementById('verbruikOverzicht');
   try {
-    const data = (await ophalen('verbruik')).data || {};
+    const data = Object.fromEntries(Object.entries((await ophalen('verbruik')).data || {}).filter(([k]) => k[0] !== '_'));
     const maand = verbruikDag().slice(0, 7);
     let maandTotaal = 0;
     Object.keys(data).filter(d => d.indexOf(maand) === 0).forEach(d => Object.values(data[d] || {}).forEach(v => { maandTotaal += Number(v) || 0; }));
@@ -337,8 +479,8 @@ async function toonLogboek(){
   const el = document.getElementById('logboek');
   try {
     // alleen de laatste 40 acties ophalen (sleutels zijn chronologisch), zodat het niet elke 30 seconden het hele logboek laadt
-    const data = (await (await fetch(await url('logboek', 'orderBy="$key"&limitToLast=40'))).json()) || {};
-    const lijst = Object.values(data).filter(x => x && x.tijd).sort((a, b) => b.tijd - a.tijd).slice(0, 40);
+    const data = (await (await fetch(await url('logboek', 'orderBy="$key"&limitToLast=100'))).json()) || {};
+    const lijst = Object.values(data).filter(x => x && x.tijd).sort((a, b) => b.tijd - a.tijd).slice(0, 100);
     el.innerHTML = lijst.length
       ? lijst.map(x => `<div class="rij"><span>${leeftijd(x.tijd)} · <b>${escHtml(x.wie || '?')}</b> · ${escHtml(x.actie || '')}</span><span>${escHtml(x.detail || '')}</span></div>`).join('')
       : '<div class="klein">Nog geen activiteit.</div>';
@@ -350,10 +492,12 @@ function toonIpads(){
   const lijst = window.ipadLijst || [];
   const online = lijst.filter(i => i.online).length;
   const pcD = (window.statusNu && window.statusNu.pc) || {};
+  const tegel = (label, waarde, extra) => `<div class="kpi-tegel"><div class="klein">${label}</div><div class="w">${waarde}</div>${extra ? `<div class="klein">${extra}</div>` : ''}</div>`;
   document.getElementById('kpi').innerHTML =
-    `<div class="kaart"><div class="klein">iPads online</div><div style="font-size:1.8rem;font-weight:700">${online} van ${lijst.length}</div></div>`
-    + `<div class="kaart"><div class="klein">Laatste back-up</div><div style="font-size:1.1rem;font-weight:700">${leeftijd(pcD.backup)}</div></div>`
-    + `<div class="kaart"><div class="klein">Pc laatst gesynchroniseerd</div><div style="font-size:1.1rem;font-weight:700">${leeftijd(pcD.laatste)}</div></div>`;
+    tegel('iPads online', `${online} van ${lijst.length}`)
+    + tegel('Pc', pcD.laatste && minuten(pcD.laatste) < 2 ? '🟢 actief' : '⚪ niet actief', `laatst ${leeftijd(pcD.laatste)}${pcD.versie ? ' · ' + escHtml(pcD.versie) : ''}${pcD.live === true ? ' · live' : ''}`)
+    + tegel('Back-up in de cloud', window.laatsteCloud ? leeftijd(window.laatsteCloud) : window.laatsteCloud === 0 ? 'geen' : '…')
+    + tegel('Versies online', `pc v${window.nieuwst.pc || '?'} · iPad v${window.nieuwst.ipad || '?'}`);
   const knop = (f, tekst) => `<button class="${ipadFilter === f ? '' : 'ghost'}" onclick="zetFilter('${f}')">${tekst}</button>`;
   const lijstFouten = x => Array.isArray(x) ? x : Object.values(x || {});
   // foutenlogboek: alle iPads en de pc, nieuwste eerst
@@ -371,7 +515,7 @@ function toonIpads(){
       + rij('Boom of kast', escHtml(i.data.boom || 'onbekend'))
       + rij('Laatste contact', leeftijd(i.hart))
       + rij('Laatste synchronisatie', leeftijd(i.data.laatste))
-      + rij('Versie', escHtml(i.data.versie || 'onbekend'))
+      + rij('Versie', isOud(i.data.versie, 'ipad') ? `<span class="oud">${escHtml(i.data.versie)} (verouderd)</span>` : escHtml(i.data.versie || 'onbekend'))
       + rij('Niet verzonden', (i.data.wachtrij || 0) ? i.data.wachtrij + ' keer mislukt' : 'geen')
       + rij('Status', i.data.staat === 'fout' ? 'Fout' : i.data.staat === 'ok' ? 'In orde' : 'Onbekend')
       + '</div>').join('') || '<div class="klein">Geen iPads in deze lijst.</div>');
@@ -391,6 +535,9 @@ async function ververs(){
     toonIpads();
     toonLogboek();
     toonCloudBeheer();
+    toonUitslagen();
+    toonGebruikers();
+    voegUitlegToeBeheer();
     toonVerbruik();
     document.getElementById('bijgewerkt').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
     window.statusNu = { pc: pc.data || {}, ipads: ipads.map(i => ({ naam: i.naam, data: i.data })) };
@@ -406,7 +553,11 @@ async function ververs(){
       + '<div class="klein">Er worden maximaal 20 back-ups bewaard in de map Schietkaart back-up.</div>'
       + '<button class="knop" style="margin-top:8px" onclick="volledigeBackupBeheer()">💾 Volledige back-up downloaden</button>'
       + '<div class="klein">De hele database in één bestand. Terugzetten: Firebase-console › Realtime Database › JSON importeren.</div>';
+    window.ophaalFout = '';
   } catch (e) {
+    window.ophaalFout = e.message;
+    window.statusNu = null;
+    tekenLint([]);
     document.getElementById('sync').innerHTML = '<div class="fout">Ophalen mislukt: ' + e.message + '</div>';
   }
 }
@@ -461,7 +612,7 @@ function uitloggen(){ auth.signOut(); }
 document.getElementById('ww').addEventListener('keydown', e => { if (e.key === 'Enter') inloggen(); });
 auth.onAuthStateChanged(u => {
   document.getElementById('login').style.display = u ? 'none' : 'flex';
-  if (u) ververs();
+  if (u) { nieuwsteVersies().then(ververs); regelsControleren(false); }
 });
 setInterval(ververs, 30000);
 
