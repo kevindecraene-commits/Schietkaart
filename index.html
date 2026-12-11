@@ -342,6 +342,27 @@ body.sb td.tot{color:var(--accent)}
 .sb-beurt .sb-meta{color:var(--muted)}
 .sb-bomen{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 12px}
 .sb-kast{display:flex;flex-direction:column;gap:8px}
+/* tijdens het schieten: links de schietkaart, rechts de live stand */
+.sb-split{display:flex;gap:clamp(12px,2vw,28px);align-items:stretch}
+.sb-split .sb-schiet{flex:3 1 0;min-width:0}
+.sb-stand{flex:2 1 0;min-width:0;background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:clamp(8px,1.6vh,18px) clamp(10px,1.4vw,20px);align-self:flex-start}
+.sb-stand h3{margin:0 0 clamp(4px,1vh,10px);font-size:clamp(.9rem,2.2vh,1.3rem);text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+.sb-stand-rij{display:grid;grid-template-columns:2.2em 1fr auto 1.4em;align-items:center;gap:8px;padding:clamp(3px,.8vh,9px) 6px;border-bottom:1px solid var(--border);font-size:clamp(1rem,3.2vh,2rem);color:var(--text);transition:background .4s}
+.sb-stand-rij:last-child{border-bottom:0}
+.sb-stand-rij .pl{font-weight:800;color:var(--muted)}
+.sb-stand-rij .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-stand-rij .pt{font-weight:800;font-variant-numeric:tabular-nums}
+.sb-stand-rij .pijl{font-weight:900;text-align:center}
+.sb-stand-rij .pijl.op{color:#3fa34d}.sb-stand-rij .pijl.neer{color:#d9534f}
+.sb-stand-rij.eerste .pl,.sb-stand-rij.eerste .pt{color:var(--accent)}
+.sb-stand-rij.nu{background:var(--accent);border-radius:10px;color:#fff}
+.sb-stand-rij.nu .pl,.sb-stand-rij.nu .pt{color:#fff}
+.sb-stand-rij.nu .pijl.op,.sb-stand-rij.nu .pijl.neer{color:#fff}
+.sb-stand-puntjes{text-align:center;color:var(--muted);font-size:clamp(.9rem,2.4vh,1.4rem);line-height:1}
+.sb-boom .sb-top{margin-top:4px}
+.sb-boom .sb-top div{display:flex;justify-content:space-between;gap:10px;font-size:clamp(1.1rem,3.4vh,2.1rem);color:var(--text);padding:clamp(2px,.6vh,8px) 0;border-bottom:1px solid var(--border)}
+.sb-boom .sb-top div:last-child{border-bottom:0}
+.sb-boom .sb-top div b{color:var(--accent);min-width:1.6em;display:inline-block}
 .sb-boom.sb-eerste{border-color:var(--groot)}
 .sb-boom{background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:12px 16px}
 .sb-boom .bl{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
@@ -1003,7 +1024,10 @@ body.sb td.tot{color:var(--accent)}
   <div class="sb-sub" id="sbSub"></div>
   <div class="sb-bomen" id="sbBomen" hidden></div>
   <div class="sb-beurt" id="sbBeurt"></div>
-  <div class="sb-schiet" id="sbSchiet" hidden></div>
+  <div class="sb-split" id="sbSplit">
+    <div class="sb-schiet" id="sbSchiet" hidden></div>
+    <div class="sb-stand" id="sbStand" hidden></div>
+  </div>
   <div id="sbVolgende" class="sb-volgende" hidden></div>
   <div class="sb-podium" id="sbPodium"></div>
   <div class="tablewrap" id="sbKlassement"></div>
@@ -5831,8 +5855,8 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v195</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v195</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v196</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v196</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
@@ -6109,7 +6133,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v195';
+const APP_VERSIE = 'v196';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -7116,6 +7140,43 @@ function startPodCarrousel(){
   };
   podTimer = setTimeout(volgende, 400);
 }
+// plaatsen onthouden om te tonen wie stijgt (↑) of zakt (↓); de pijl blijft 20 seconden staan.
+// Alleen na een echt schot (de punten veranderen), niet bij een andere wedstrijd of andere schutters.
+let sbPosVorig = {}, sbPijlen = {}, sbStandSleutel = '', sbStandPunten = '';
+function sbPijlenBijwerken(rank){
+  const sleutel = curWed().id + ':' + rank.map(r => r.p.id).sort((a, b) => a - b).join(',');
+  const punten = rank.map(r => r.p.id + '=' + r.pts).sort().join(',');
+  if (sleutel !== sbStandSleutel) { sbPosVorig = {}; sbPijlen = {}; }
+  else if (punten !== sbStandPunten) {
+    const nu = Date.now();
+    rank.forEach(r => {
+      const v = sbPosVorig[r.p.id];
+      if (v !== undefined && v !== r.pos) sbPijlen[r.p.id] = { r: r.pos < v ? 'op' : 'neer', t: nu };
+    });
+  }
+  sbStandSleutel = sleutel; sbStandPunten = punten;
+  rank.forEach(r => { sbPosVorig[r.p.id] = r.pos; });
+}
+function sbStandHTML(rank, sp){
+  const nu = Date.now();
+  const max = Math.max(6, Math.min(14, Math.floor((window.innerHeight * 0.72) / Math.max(34, window.innerHeight * 0.065))));
+  let lijst = rank.map((r, i) => ({ r, i }));
+  if (lijst.length > max) {
+    // de top, en de schutters rond wie nu schiet
+    const j = lijst.findIndex(x => sp && x.r.p.id === sp.id);
+    const rond = 2, top = max - (2 * rond + 1) - 1;
+    if (j < 0 || j < max - 1) lijst = lijst.slice(0, max);
+    else lijst = [...lijst.slice(0, top), null, ...lijst.slice(Math.max(top, j - rond), Math.min(lijst.length, j + rond + 1))];
+  }
+  const rij = x => {
+    if (!x) return '<div class="sb-stand-puntjes">⋮</div>';
+    const { r } = x;
+    const pijl = sbPijlen[r.p.id] && nu - sbPijlen[r.p.id].t < 20000 ? sbPijlen[r.p.id].r : '';
+    const isNu = sp && r.p.id === sp.id;
+    return `<div class="sb-stand-rij ${r.pos === 1 && r.pts ? 'eerste' : ''} ${isNu ? 'nu' : ''}"><span class="pl">${r.pos}</span><span class="nm">${isNu ? '▶ ' : ''}${esc(r.p.name)}</span><span class="pt">${fmt(r.pts)}</span><span class="pijl ${pijl}">${pijl === 'op' ? '↑' : pijl === 'neer' ? '↓' : ''}</span></div>`;
+  };
+  return `<h3>Stand</h3>${lijst.map(rij).join('')}`;
+}
 function renderScorebord(){
   pasSbRandToe();
   const w = curWed();
@@ -7178,13 +7239,14 @@ function renderScorebord(){
     const maxNu = maxRonde(rondeVoor(w, nr, loc));
     const rondePts = e ? roundPts(e, nr) : 0;
     const totPts = e ? totalE(e) : 0;
-    // 1e plaats in deze kast of boom, over alle rondes samen
-    const eerste = players
+    // de stand in deze kast of boom, over alle rondes samen (top 5, gelijke punten = gelijke plaats)
+    const standKast = players
       .filter(x => (w.indeling || {})[x.id] === loc && getE(w, x.id).shots.length)
       .map(x => ({ x, t: totalE(getE(w, x.id)) }))
-      .sort((a, b) => b.t - a.t || a.x.name.localeCompare(b.x.name, 'nl'))[0];
-    const eersteTxt = eerste ? `1e plaats: ${esc(eerste.x.name)} · ${fmt(eerste.t)} punten` : '1e plaats: nog geen punten';
-    return `<div class="sb-kast"><div class="sb-boom"><div class="bl">${esc(loc)} · aan de beurt · ronde ${nr}</div><div class="sb-boom-naamrij">${p ? avatarHTML(p, 'boom') : ''}<div class="bn">${p ? esc(p.name) : 'Geen schutter'}</div></div><div class="bm">Ronde: ${fmt(rondePts)} van ${fmt(maxNu)} · Totaal: ${fmt(totPts)} van ${fmt(maxTot)} punten</div></div><div class="sb-boom sb-eerste"><div class="bl">${esc(loc)} · 1e plaats</div><div class="bn">${eerste ? esc(eerste.x.name) : 'Nog geen punten'}</div><div class="bm">${eerste ? fmt(eerste.t) + ' punten' : ''}</div></div></div>`;
+      .sort((a, b) => b.t - a.t || a.x.name.localeCompare(b.x.name, 'nl'));
+    standKast.forEach((r, i) => { r.pos = i && r.t === standKast[i - 1].t ? standKast[i - 1].pos : i + 1; });
+    const top3 = standKast.slice(0, 5);
+    return `<div class="sb-kast"><div class="sb-boom"><div class="bl">${esc(loc)} · aan de beurt · ronde ${nr}</div><div class="sb-boom-naamrij">${p ? avatarHTML(p, 'boom') : ''}<div class="bn">${p ? esc(p.name) : 'Geen schutter'}</div></div><div class="bm">Ronde: ${fmt(rondePts)} van ${fmt(maxNu)} · Totaal: ${fmt(totPts)} van ${fmt(maxTot)} punten</div></div><div class="sb-boom sb-eerste"><div class="bl">${esc(loc)} · stand</div>${top3.length ? `<div class="sb-top">${top3.map(r => `<div><span><b>${r.pos}.</b> ${esc(r.x.name)}</span><span>${fmt(r.t)} pt</span></div>`).join('')}</div>` : '<div class="bn">Nog geen punten</div>'}</div></div>`;
   }).join('') : '';
 
   // volgende schutter: blijft in het midden staan tot de eerste schot van die schutter is ingevoerd
@@ -7213,6 +7275,11 @@ function renderScorebord(){
   const schietEl = document.getElementById('sbSchiet');
   schietEl.hidden = !schiet;
   if (schiet) schietEl.innerHTML = schietHTML(w, sp, se);
+  // naast de schietkaart: de live stand, met wie stijgt of zakt
+  const standEl = document.getElementById('sbStand');
+  standEl.hidden = !schiet;
+  sbPijlenBijwerken(rank);
+  if (schiet) standEl.innerHTML = sbStandHTML(rank, sp);
 
   // podium: de drie beste schutters over alle rondes samen
   const podRank = players
