@@ -8,6 +8,10 @@
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
+#gebruikers .rij button{padding:4px 10px;font-size:.82rem;margin:0}
+#gebruikers .rij select,#gRol{padding:5px 6px;border-radius:8px;border:1px solid #ccc;font-size:.9rem;background:#fff}
+#gebruikers .rij input{padding:5px 8px;font-size:.85rem}
+#gebNieuw input{min-width:0}
 .kb-achter{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:300;padding:16px}
 .kb-achter[hidden]{display:none}
 .kb-venster{background:#fff;width:min(1100px,96vw);height:min(760px,90vh);display:flex;flex-direction:column;border:1px solid #9aa;border-radius:8px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
@@ -145,8 +149,15 @@ a.knop-link{display:inline-block;padding:9px 14px;border:1px solid var(--groen);
 
   <section class="kaart" id="sec-gebruikers">
     <h2>Gebruikers en rollen</h2>
+    <div id="gebNieuw" hidden style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <input id="gNaam" placeholder="Gebruikersnaam" autocomplete="off" style="flex:1;min-width:140px">
+      <input id="gWw" type="password" placeholder="Startwachtwoord (min. 10 tekens)" autocomplete="new-password" style="flex:1;min-width:170px">
+      <button class="ghost" type="button" onclick="const e=document.getElementById('gWw');e.value=wwSterk();e.type='text';" title="Sterk wachtwoord voorstellen">🎲</button>
+      <select id="gRol"></select>
+      <button onclick="gebMaken()">+ Aanmaken</button>
+    </div>
     <div id="gebruikers"><span class="klein">Laden…</span></div>
-    <div class="klein" style="margin-top:6px">Accounts maken en rollen wijzigen doe je in de pc-app: Instellingen › Beveiliging.</div>
+    <div class="klein" id="gebUitleg" style="margin-top:6px">Wijzigingen gaan meteen naar Firebase: de rol staat in de database (gebruikers), het account zelf in Firebase Authentication. Alleen een beheerder kan hier iets wijzigen.</div>
   </section>
 
   <section class="kaart">
@@ -219,7 +230,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v23';
+const APP_VERSIE = 'v24';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
@@ -292,15 +303,143 @@ async function toonUitslagen(){
 }
 
 // gebruikers en rollen (alleen lezen)
-async function toonGebruikers(){
+/* ---------- gebruikers en rollen beheren (alleen de beheerder) ---------- */
+const GEB_ROLLEN = [['beheerder', 'Beheerder'], ['wedstrijdleider', 'Wedstrijdleider'], ['boom', 'Boom (iPad)'], ['kijker', 'Kijker']];
+const WW_WOORDEN = ['Bolke', 'Hark', 'Buks', 'Kogel', 'Vaandel', 'Koning', 'Lat', 'Trom', 'Vendel', 'Eik', 'Linde', 'Roos', 'Kaveling', 'Schijf', 'Pijl', 'Valk'];
+function wwSterk(){ const r = new Uint32Array(4); crypto.getRandomValues(r); const w = i => WW_WOORDEN[r[i] % WW_WOORDEN.length]; return `${w(0)}-${w(1)}-${w(2)}-${String(1000 + r[3] % 9000)}`; }
+function wwZwak(ww, naam){
+  const l = String(ww).toLowerCase();
+  if (ww.length < 10) return 'Kies een wachtwoord van minstens 10 tekens.';
+  if (/^\d+$/.test(ww)) return 'Een wachtwoord met alleen cijfers is te makkelijk.';
+  if (naam && l.includes(String(naam).toLowerCase())) return 'Het wachtwoord mag de gebruikersnaam niet bevatten.';
+  const hit = ['wachtwoord', 'password', 'welkom', 'welcome', 'rotem', 'azerty', 'qwerty', '123456', '111111', '000000', 'abc123', 'schietkaart', 'windbuks'].find(b => l.includes(b));
+  if (hit) return `"${hit}" komt in veel gelekte wachtwoorden voor. Kies iets anders of gebruik 🎲.`;
+  if (/(.)\1\1\1/.test(ww)) return 'Te veel dezelfde tekens na elkaar.';
+  return '';
+}
+let mijnGeb = null; // { uid, naam, rol } van wie hier ingelogd is
+let gebData = {};
+function isBeheerder(){ return mijnGeb && mijnGeb.rol === 'beheerder'; }
+// tweede verbinding om accounts aan te maken zonder dat jij wordt uitgelogd
+let tweedeAuth = null;
+function aanmaakAuth(){
+  if (!tweedeAuth) { const b = firebase.apps.find(a => a.name === 'aanmaken'); tweedeAuth = (b || firebase.initializeApp(CFG, 'aanmaken')).auth(); tweedeAuth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {}); }
+  return tweedeAuth;
+}
+// gevoelige acties: eerst je eigen wachtwoord opnieuw invullen
+async function eigenWwOk(actie){
+  const ww = prompt(`Bevestig met je eigen wachtwoord om ${actie}:`);
+  if (ww === null) return false;
+  try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(auth.currentUser.email, ww)); return true; }
+  catch (e) { alert('Wachtwoord onjuist.'); return false; }
+}
+async function gebLog(actie, detail){
+  try { await fetch(await url('logboek/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tijd: Date.now(), wie: (mijnGeb && mijnGeb.naam) || '?', actie, detail: detail || '', bron: 'beheer' }) }); } catch (e) {}
+}
+async function gebSchrijf(pad, methode, body){
+  const r = await fetch(await url(pad), { method: methode, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error('HTTP ' + r.status + (r.status === 401 ? ' (geen rechten)' : ''));
+}
+async function toonGebruikers(forceer){
   const el = document.getElementById('gebruikers');
   try {
-    const data = (await ophalen('gebruikers')).data || {};
-    const lijst = Object.values(data).filter(g => g && g.rol).sort((a, b) => String(a.rol).localeCompare(String(b.rol)) || String(a.naam).localeCompare(String(b.naam)));
-    const tel = {}; lijst.forEach(g => tel[g.rol] = (tel[g.rol] || 0) + 1);
-    el.innerHTML = `<div class="klein" style="margin-bottom:6px">${Object.entries(tel).map(([r, n]) => `${n} ${escHtml(r)}`).join(' · ') || 'Geen gebruikers.'}</div>`
-      + lijst.map(g => `<div class="rij"><span>${escHtml(g.naam || '(zonder naam)')}</span><span class="badge-rol">${escHtml(g.rol)}</span></div>`).join('');
+    const nieuw = (await ophalen('gebruikers')).data || {};
+    // elke 30 s verversen, maar de lijst alleen opnieuw tekenen als er iets veranderd is (anders verlies je wat je aan het typen bent)
+    const sig = JSON.stringify(nieuw);
+    if (!forceer && sig === window.gebSig && el.querySelector('.rij')) return;
+    window.gebSig = sig;
+    gebData = nieuw;
+    const uid = auth.currentUser && auth.currentUser.uid;
+    mijnGeb = uid && gebData[uid] ? { uid, ...gebData[uid] } : null;
+    const mag = isBeheerder();
+    document.getElementById('gebNieuw').hidden = !mag;
+    document.getElementById('gebNieuw').style.display = mag ? 'flex' : 'none';
+    document.getElementById('gRol').innerHTML = GEB_ROLLEN.map(r => `<option value="${r[0]}" ${r[0] === 'kijker' ? 'selected' : ''}>${r[1]}</option>`).join('');
+    const lijst = Object.entries(gebData).filter(([, g]) => g && g.rol)
+      .sort(([, a], [, b]) => GEB_ROLLEN.findIndex(r => r[0] === a.rol) - GEB_ROLLEN.findIndex(r => r[0] === b.rol) || String(a.naam).localeCompare(String(b.naam), 'nl'));
+    const tel = {}; lijst.forEach(([, g]) => tel[g.rol] = (tel[g.rol] || 0) + 1);
+    el.innerHTML = `<div class="klein" style="margin-bottom:6px">${GEB_ROLLEN.filter(r => tel[r[0]]).map(r => `${tel[r[0]]} ${r[1].toLowerCase()}`).join(' · ') || 'Geen gebruikers.'}</div>`
+      + lijst.map(([u, g]) => {
+        const zelf = u === uid;
+        if (!mag) return `<div class="rij"><span>${escHtml(g.naam || '(zonder naam)')}</span><span class="badge-rol">${escHtml(g.rol)}</span></div>`;
+        return `<div class="rij" style="flex-wrap:wrap;gap:6px">
+          <span style="flex:1;min-width:120px"><b>${escHtml(g.naam || '(zonder naam)')}</b>${zelf ? ' <span class="klein">(jij)</span>' : ''}</span>
+          <select onchange="gebRol('${u}', this.value, this)" ${zelf ? 'disabled title="Je eigen rol kan je niet wijzigen"' : ''}>${GEB_ROLLEN.map(r => `<option value="${r[0]}" ${g.rol === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select>
+          ${g.rol === 'boom' ? `<input value="${escHtml(g.toestel || '')}" placeholder="toestel-code" onchange="gebToestel('${u}', this.value)" style="width:140px">` : ''}
+          ${zelf ? '' : `<button class="ghost" onclick="gebNieuwWw('${u}')">🔑 Nieuw wachtwoord</button><button class="ghost" onclick="gebIntrekken('${u}')">Toegang intrekken</button>`}
+        </div>`;
+      }).join('');
+    document.getElementById('gebUitleg').textContent = mag
+      ? 'Wijzigingen gaan meteen naar Firebase: de rol staat in de database (gebruikers), het account zelf in Firebase Authentication. Iemand die zijn wachtwoord vergeten is, geef je een nieuw met 🔑.'
+      : 'Alleen een beheerder kan gebruikers en rollen wijzigen.';
   } catch (e) { el.innerHTML = '<div class="fout">Laden mislukt: ' + escHtml(e.message) + '</div>'; }
+}
+async function gebRol(uid, rol, sel){
+  const g = gebData[uid] || {};
+  if (!isBeheerder() || rol === g.rol) return;
+  const naamRol = r => (GEB_ROLLEN.find(x => x[0] === r) || [r, r])[1];
+  if (!confirm(`De rol van ${g.naam} wijzigen van ${naamRol(g.rol)} naar ${naamRol(rol)}?`)) { sel.value = g.rol; return; }
+  if ((rol === 'beheerder' || g.rol === 'beheerder') && !(await eigenWwOk('een beheerder toe te voegen of te verwijderen'))) { sel.value = g.rol; return; }
+  try { await gebSchrijf('gebruikers/' + uid, 'PATCH', { rol }); await gebLog('Rol gewijzigd', `${g.naam}: ${naamRol(g.rol)} → ${naamRol(rol)}`); }
+  catch (e) { alert('Wijzigen mislukt: ' + e.message); }
+  toonGebruikers(true);
+}
+async function gebToestel(uid, t){
+  if (!isBeheerder()) return;
+  try { await gebSchrijf('gebruikers/' + uid, 'PATCH', { toestel: t.trim() }); } catch (e) { alert('Opslaan mislukt: ' + e.message); }
+}
+async function gebIntrekken(uid){
+  const g = gebData[uid] || {};
+  if (!isBeheerder() || !confirm(`Toegang van ${g.naam} intrekken? Daarna kan ${g.naam} niets meer in de app. Het account zelf blijft bestaan in Firebase Authentication.`)) return;
+  if (!(await eigenWwOk('de toegang in te trekken'))) return;
+  try { await gebSchrijf('gebruikers/' + uid, 'DELETE'); await gebLog('Toegang ingetrokken', g.naam); }
+  catch (e) { alert('Intrekken mislukt: ' + e.message); }
+  toonGebruikers(true);
+}
+async function gebMaken(){
+  if (!isBeheerder()) return;
+  const naam = document.getElementById('gNaam').value.trim(), ww = document.getElementById('gWw').value, rol = document.getElementById('gRol').value;
+  if (!naam) { alert('Geef een gebruikersnaam.'); return; }
+  const zwak = wwZwak(ww, naam);
+  if (zwak) { alert(zwak); return; }
+  const sec = aanmaakAuth();
+  try {
+    const cred = await sec.createUserWithEmailAndPassword(loginNaamNorm(naam) + '@schietkaart-rotem.app', ww);
+    const uid = cred.user.uid;
+    await sec.signOut();
+    await gebSchrijf('gebruikers/' + uid, 'PUT', { naam, rol });
+    try { await gebSchrijf('loginversie/' + (await loginSleutel(naam)), 'DELETE'); } catch (e) {}
+    await gebLog('Gebruiker aangemaakt', `${naam} (${rol})`);
+    document.getElementById('gNaam').value = ''; const w = document.getElementById('gWw'); w.value = ''; w.type = 'password';
+    alert(`Account "${naam}" is aangemaakt.\n\nStartwachtwoord: ${ww}\n\nGeef dit door. ${naam} kan het daarna zelf wijzigen met 🔑 in de app.`);
+  } catch (e) {
+    alert(e && e.code === 'auth/email-already-in-use' ? 'Die gebruikersnaam bestaat al.' : 'Aanmaken mislukt: ' + (e.message || e));
+  }
+  toonGebruikers(true);
+}
+// nieuw wachtwoord: nieuw account onder dezelfde naam (naam.v2, …) met dezelfde rol; het oude wordt ingetrokken
+async function gebNieuwWw(uid){
+  const g = gebData[uid] || {};
+  if (!isBeheerder() || !g.naam) return;
+  const ww = prompt(`Nieuw wachtwoord voor "${g.naam}" (minstens 10 tekens). Dit voorstel is sterk:`, wwSterk());
+  if (ww === null) return;
+  const zwak = wwZwak(ww, g.naam);
+  if (zwak) { alert(zwak); return; }
+  if (!(await eigenWwOk('een nieuw wachtwoord te geven'))) return;
+  try {
+    const sleutel = await loginSleutel(g.naam);
+    const versie = (await loginVersie(g.naam)) + 1;
+    const sec = aanmaakAuth();
+    const cred = await sec.createUserWithEmailAndPassword(loginNaamNorm(g.naam) + '.v' + versie + '@schietkaart-rotem.app', ww);
+    const nieuwUid = cred.user.uid;
+    await sec.signOut();
+    await gebSchrijf('gebruikers/' + nieuwUid, 'PUT', { ...g });
+    await gebSchrijf('loginversie/' + sleutel, 'PUT', versie);
+    await gebSchrijf('gebruikers/' + uid, 'DELETE');
+    await gebLog('Nieuw wachtwoord gegeven', g.naam);
+    alert(`Nieuw wachtwoord voor "${g.naam}":\n\n${ww}\n\nGeef dit door. ${g.naam} logt in met dezelfde gebruikersnaam.`);
+  } catch (e) { alert('Nieuw wachtwoord mislukt: ' + (e.message || e) + (String(e.message || '').includes('loginversie') ? '\n\nZijn de nieuwe databaseregels al gepubliceerd?' : '')); }
+  toonGebruikers(true);
 }
 
 // activiteit: het volledige logboek als tekst, zoals in Kladblok
