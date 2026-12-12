@@ -477,7 +477,7 @@ body.sb td.tot{color:var(--accent)}
 <body>
 <header>
   <div class="inner">
-    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><span id="wieIngelogd" style="font-size:.75rem;color:#888;margin-left:8px" title="Ingelogd account en rol"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button><button type="button" onclick="wwWijzigen()" title="Mijn wachtwoord wijzigen" aria-label="Mijn wachtwoord wijzigen" style="margin-left:6px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-size:.9rem;cursor:pointer;line-height:1;padding:0">🔑</button></div>
+    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" id="wieIngelogd" onclick="pcUitloggen()" style="font-size:.75rem;color:#888;margin-left:6px;background:none;border:none;padding:2px 4px;cursor:pointer;text-decoration:underline dotted" title="Ingelogd account en rol · klik om uit te loggen"></button><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button><button type="button" onclick="wwWijzigen()" title="Mijn wachtwoord wijzigen" aria-label="Mijn wachtwoord wijzigen" style="margin-left:6px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-size:.9rem;cursor:pointer;line-height:1;padding:0">🔑</button></div>
     <nav>
       <a href="#wedstrijden" data-view="wedstrijden">Wedstrijden</a>
       <a href="#koppelen" data-view="koppelen">Koppelen</a>
@@ -6029,6 +6029,12 @@ const ROL_NAAM = { beheerder: 'beheerder', wedstrijdleider: 'wedstrijdleider', k
 function toonWieIngelogd(){
   const el = document.getElementById('wieIngelogd');
   if (el) el.textContent = mijnRol ? `· ${window.mijnNaam || ''} (${ROL_NAAM[mijnRol] || mijnRol})` : '';
+}
+async function pcUitloggen(){
+  if (!confirm(`Uitloggen${window.mijnNaam ? ' als ' + window.mijnNaam : ''}? Daarna kun je inloggen met een ander account.`)) return;
+  try { await fbAuth.signOut(); } catch (e) {}
+  location.hash = '#punten';
+  location.reload();
 }
 // de rol kan intussen gewijzigd zijn (op de beheerpagina of een andere pc): af en toe opnieuw opvragen
 async function rolVernieuwen(){
