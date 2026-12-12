@@ -477,7 +477,7 @@ body.sb td.tot{color:var(--accent)}
 <body>
 <header>
   <div class="inner">
-    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button><button type="button" onclick="wwWijzigen()" title="Mijn wachtwoord wijzigen" aria-label="Mijn wachtwoord wijzigen" style="margin-left:6px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-size:.9rem;cursor:pointer;line-height:1;padding:0">🔑</button></div>
+    <div class="brand"><img id="hlogo" class="hlogo" alt="Logo Schutterij Rotem"><h1>Windbuksschieten</h1><span class="app-versie" style="font-size:.75rem;color:#888;font-weight:400;margin-left:8px"></span><span id="wieIngelogd" style="font-size:.75rem;color:#888;margin-left:8px" title="Ingelogd account en rol"></span><button type="button" onclick="openHulp()" title="Handleiding" aria-label="Handleiding" style="margin-left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-weight:800;font-size:1rem;cursor:pointer;line-height:1;padding:0">?</button><button type="button" onclick="wwWijzigen()" title="Mijn wachtwoord wijzigen" aria-label="Mijn wachtwoord wijzigen" style="margin-left:6px;width:30px;height:30px;border-radius:50%;border:2px solid #2e5e3e;background:#fff;color:#2e5e3e;font-size:.9rem;cursor:pointer;line-height:1;padding:0">🔑</button></div>
     <nav>
       <a href="#wedstrijden" data-view="wedstrijden">Wedstrijden</a>
       <a href="#koppelen" data-view="koppelen">Koppelen</a>
@@ -6018,23 +6018,47 @@ const LOGIN_HTML = '<style>@keyframes vulBalk{0%{width:0}100%{width:100%}}</styl
  + '<div id="loginModal" style="position:fixed;inset:0;background:#1d2a20;color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;box-sizing:border-box">'
  + '<div id="laadPaneel" style="text-align:center;width:min(420px,90vw)"><div style="font-size:1.1rem;margin-bottom:22px">Even geduld, de app wordt geladen…</div>'
  + '<div style="position:relative;height:44px;background:#2c3e30;border-radius:22px;border:2px solid #8fd3a3"><div style="position:absolute;left:0;top:0;bottom:0;background:#8fd3a3;border-radius:22px;animation:vulBalk 2.4s ease-in-out infinite"><span style="position:absolute;right:-22px;top:50%;transform:translateY(-50%);font-size:2rem">🔫</span></div></div>'
- + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v208</div></div>'
- + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v208</div></div></div>';
+ + '<div style="font-size:.8rem;color:#888;margin-top:22px">Versie v209</div></div>'
+ + '<div id="loginPaneel" hidden style="background:#fff;color:#222;padding:22px;border-radius:12px;width:min(360px,92vw)"><h2 style="margin:0 0 10px">Inloggen</h2><p style="margin:0 0 10px;font-size:.95rem">Log in om de gegevens te synchroniseren.</p><input id="loginMail" type="text" placeholder="Gebruikersnaam" autocomplete="username" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><input id="loginWw" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if(event.keyCode==13)fbLogin()" style="width:100%;margin:6px 0;padding:10px;font-size:1.05rem;box-sizing:border-box"><button onclick="fbLogin()" style="width:100%;margin-top:8px;padding:12px;font-size:1.1rem">Inloggen</button><div id="loginMeld" style="color:#b8412e;margin-top:8px;font-size:.95rem"></div><div style="font-size:.8rem;color:#888;margin-top:12px;text-align:right">Versie v209</div></div></div>';
 function loginFormTonen(){ document.getElementById('laadPaneel').hidden = true; document.getElementById('loginPaneel').hidden = false; }
 let loginBekend = false;
 document.body.insertAdjacentHTML('afterbegin', LOGIN_HTML);
 // Rol van de ingelogde gebruiker, uit de centrale database (gebruikers/<uid>)
 let mijnRol = null, alleenLezen = false;
+const ROL_NAAM = { beheerder: 'beheerder', wedstrijdleider: 'wedstrijdleider', kijker: 'kijker', boom: 'iPad' };
+function toonWieIngelogd(){
+  const el = document.getElementById('wieIngelogd');
+  if (el) el.textContent = mijnRol ? `· ${window.mijnNaam || ''} (${ROL_NAAM[mijnRol] || mijnRol})` : '';
+}
+// de rol kan intussen gewijzigd zijn (op de beheerpagina of een andere pc): af en toe opnieuw opvragen
+async function rolVernieuwen(){
+  const u = fbAuth.currentUser;
+  if (!u) return;
+  const voor = mijnRol;
+  try {
+    const g = await (await fetch(await fbUrl(SYNC_URL, 'gebruikers/' + u.uid))).json();
+    if (!g || !g.rol) return; // ingetrokken: bij het volgende inloggen geweigerd
+    mijnRol = g.rol; window.mijnNaam = g.naam || '';
+    alleenLezen = mijnRol === 'kijker';
+    try { localStorage.setItem('winbuck-rol-' + u.uid, mijnRol); } catch (e) {}
+    toonWieIngelogd();
+    if (mijnRol !== voor) { if (location.hash === '#instellingen') renderInstellingen(); else renderPunten(); }
+  } catch (e) {}
+}
+setInterval(rolVernieuwen, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rolVernieuwen(); });
 async function rolControleren(u){
   // de laatst gekende rol onthouden: zonder internet blijft de pc zo gewoon bruikbaar in plaats van uit te loggen
   const sleutel = 'winbuck-rol-' + u.uid;
   try {
     const g = await (await fetch(await fbUrl(SYNC_URL, 'gebruikers/' + u.uid))).json();
     mijnRol = g ? g.rol : null;
+    window.mijnNaam = g ? g.naam : '';
     try { if (mijnRol) localStorage.setItem(sleutel, mijnRol); else localStorage.removeItem(sleutel); } catch (e) {}
   }
   catch (e) { mijnRol = localStorage.getItem(sleutel) || null; }
   alleenLezen = mijnRol === 'kijker';
+  toonWieIngelogd();
   return ['beheerder', 'wedstrijdleider', 'kijker'].includes(mijnRol);
 }
 
@@ -6301,7 +6325,7 @@ async function verbruikVerstuur(){
 }
 setInterval(verbruikVerstuur, 300000);
 /* versiecontrole: elke minuut kijkt de app of er een nieuwere versie online staat en toont dan een melding (herlaadt niet zelf) */
-const APP_VERSIE = 'v208';
+const APP_VERSIE = 'v209';
 (function(){
   function meld(){
     if (document.getElementById('versieMelding')) return;
